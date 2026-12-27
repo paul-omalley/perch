@@ -130,6 +130,7 @@ final class HIDInput {
         if let state = states.removeValue(forKey: key) {
             Log.info(String(format: "HID device removed: %@ pid=0x%04X", state.name, state.productID))
             onConnectionsChanged?(connectedKinds)
+            DispatchQueue.main.async { MainActor.assumeIsolated { MicService.shared.deviceLost() } }
         }
     }
 

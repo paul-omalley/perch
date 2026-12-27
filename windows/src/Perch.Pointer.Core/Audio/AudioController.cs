@@ -88,6 +88,7 @@ public sealed class AudioController
 
     public string SetMuted(bool muted, string uid, AudioScope scope)
     {
+        if (heldLive == uid) heldLive = null;
         var name = DisplayName(uid);
         var key = new AudioKey(uid, scope);
         var device = hardware.Devices().FirstOrDefault(d => d.Uid == uid);
@@ -154,6 +155,8 @@ public sealed class AudioController
     /// Mute or unmute a microphone for as long as a button is held. Nothing is saved: the remembered mute list stands, and applies again
     /// once the hold mutes. Returns whether the microphone reads back as asked.
     /// </summary>
+    public void EndHold() => heldLive = null;
+
     public bool HoldMute(string uid, bool muted)
     {
         var device = hardware.Devices().FirstOrDefault(d => d.Uid == uid);

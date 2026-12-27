@@ -25,6 +25,9 @@ public sealed class MicHold
         return Wanted();
     }
 
+    /// <summary>The default microphone changed between holds: talk use belonged to the old one.</summary>
+    public void Forget() { if (!Holding) TalkUsed = false; }
+
     public bool? Up(string holder) => holds.Remove(holder) ? Wanted() : null;
 
     /// <summary>A release may never come (lock, sleep, pause, quit, a lost device): mute if anything is held or talk has been used.</summary>

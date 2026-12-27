@@ -82,6 +82,7 @@ public sealed class AudioService : IDisposable
 
     public string? DefaultMic() => controller.DefaultInput;
     public bool? MicMuted(string uid) => controller.InputMuted(uid);
+    public void EndHold() => controller.EndHold();
     public bool HoldMute(string uid, bool muted)
     {
         var ok = controller.HoldMute(uid, muted);

@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using Perch.Core.Config;
 using Perch.Platform;
+using Perch.Platform.Hid;
 using Perch.Platform.Native;
 using Perch.Input;
 using Perch.Pointer.Core;
@@ -37,6 +38,8 @@ internal sealed class MicService : IDisposable
     private TextBlock? pillText;
     private Border? pillBody;
     private bool pillWanted, disposed;
+    private int ticks;
+    private HashSet<string> devices;
 
     public MicService(AudioService audio, string dataDir)
     {
@@ -52,6 +55,9 @@ internal sealed class MicService : IDisposable
         keyPoll.Tick += (_, _) => PollKeys();
         SystemEvents.SessionSwitch += OnSession;
         SystemEvents.PowerModeChanged += OnPower;
+        devices = HidWatcher.Instance.Snapshot.Select(h => h.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        HidWatcher.Instance.Changed += OnDevices;
+        HidWatcher.Instance.Start();
         if (leftLive != null) timer.Start();
     }
 
@@ -70,7 +76,12 @@ internal sealed class MicService : IDisposable
     public void Down(MicHoldKind kind, string holder)
     {
         if (disposed) return;
-        if (!hold.Holding) mic = audio.DefaultMic();
+        if (!hold.Holding)
+        {
+            var now = audio.DefaultMic();
+            if (now != mic) hold.Forget();
+            mic = now;
+        }
         if (mic == null) { Overlay.FlashHud.Show("No microphone to mute"); return; }
         Set(hold.Down(kind, holder, audio.MicMuted(mic) ?? true, clock.Elapsed.TotalSeconds));
         timer.Start();
@@ -91,9 +102,12 @@ internal sealed class MicService : IDisposable
         if (muted is not { } m || mic == null) return;
         try
         {
-            if (!m) File.WriteAllText(marker, mic);
+            // The marker means "a held push-to-talk has this microphone live". Restoring one that was live before is not that.
+            var talking = !m && hold.Holding;
+            if (talking) File.WriteAllText(marker, mic);
             var ok = audio.HoldMute(mic, m);
-            if (ok && m) File.Delete(marker);
+            if (!hold.Holding) audio.EndHold();
+            if (ok && !talking && File.Exists(marker) && File.ReadAllText(marker).Trim() == mic) { File.Delete(marker); leftLive = null; }
             if (!ok) Overlay.FlashHud.Show(m ? "Could not mute the microphone. It may still be live." : "Could not unmute the microphone", 4);
         }
         catch (Exception e) { Log.Error("mic: could not change the microphone", e); }
@@ -103,10 +117,10 @@ internal sealed class MicService : IDisposable
     private void Tick()
     {
         Set(hold.Tick(clock.Elapsed.TotalSeconds));
-        if (leftLive != null && !hold.Holding)
+        // Kept until it works (Wave Link may start late, the microphone may be unplugged): every tick at first, then every 5 seconds.
+        if (leftLive != null && !hold.Holding && (recoveryTries-- > 0 || ++ticks % 10 == 0))
         {
             if (audio.HoldMute(leftLive, true)) { leftLive = null; try { File.Delete(marker); } catch { } }
-            else if (--recoveryTries <= 0) { Log.Warn("mic: could not mute the microphone left live at the last exit"); leftLive = null; }
         }
         ShowPill();
         if (!hold.Holding && leftLive == null && pill == null) timer.Stop();
@@ -133,6 +147,15 @@ internal sealed class MicService : IDisposable
     {
         if (e.Mode == PowerModes.Suspend) Application.Current?.Dispatcher.Invoke(Abort);
     }
+
+    /// <summary>A device went away: if a button is held, its release may have gone with it.</summary>
+    private void OnDevices(IReadOnlyList<HidInfo> list) => Application.Current?.Dispatcher.BeginInvoke(() =>
+    {
+        var now = list.Select(h => h.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var lost = devices.Any(p => !now.Contains(p));
+        devices = now;
+        if (lost && hold.Holding) Abort();
+    });
 
     private void ShowPill()
     {
@@ -182,6 +205,7 @@ internal sealed class MicService : IDisposable
         disposed = true;
         SystemEvents.SessionSwitch -= OnSession;
         SystemEvents.PowerModeChanged -= OnPower;
+        HidWatcher.Instance.Changed -= OnDevices;
         timer.Stop();
         talkKey.Dispose();
         muteKey.Dispose();

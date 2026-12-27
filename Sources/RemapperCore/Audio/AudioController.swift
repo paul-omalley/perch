@@ -85,6 +85,7 @@ public final class AudioController {
     public func setMuted(_ muted: Bool, uid: String, scope: AudioScope) -> String {
         let name = displayName(uid)
         let key = AudioKey(uid: uid, scope: scope)
+        if scope == .input && heldLive == uid { heldLive = nil }
         let device = hardware.devices().first { $0.uid == uid }
         // Only muting needs a control that works. Unmuting a listed device that has none (or lacks the scope, or whose control is ignored or
         // needs Wave Link) just clears the list, so the page's toggle can always switch an entry off; the release path writes nothing for it.
@@ -148,6 +149,8 @@ public final class AudioController {
 
     /// Mute or unmute a microphone for as long as a button is held. Nothing is saved: the remembered mute list stands, and applies
     /// again once the hold mutes. Returns whether the writes were accepted.
+    public func endHold() { heldLive = nil }
+
     public func holdMute(uid: String, muted: Bool) -> Bool {
         guard let device = hardware.devices().first(where: { $0.uid == uid }), device.has(.input), device.muteControl(for: .input).canSilence else { return false }
         let key = AudioKey(uid: uid, scope: .input)

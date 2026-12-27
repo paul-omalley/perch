@@ -138,6 +138,7 @@ final class MouseWatcher {
         DispatchQueue.main.async { [weak self] in
             guard let self, self.present.removeValue(forKey: key) != nil else { return }
             self.publish()
+            MainActor.assumeIsolated { MicService.shared.deviceLost() }
         }
     }
 

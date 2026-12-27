@@ -19,6 +19,19 @@ public class MicHoldTests
     }
 
     [Fact]
+    public void ForgetDropsTalkOnlyBetweenHolds()
+    {
+        var hold = new MicHold();
+        hold.Down(MicHoldKind.Talk, "a", true, 0);
+        hold.Forget();
+        Assert.True(hold.TalkUsed);
+        hold.Up("a");
+        hold.Forget();
+        hold.Down(MicHoldKind.Mute, "b", false, 0);
+        Assert.False(hold.Up("b"));                       // another microphone, live before, live again
+    }
+
+    [Fact]
     public void ALostReleaseEndsMuted()
     {
         var hold = new MicHold();

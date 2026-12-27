@@ -16,12 +16,24 @@ final class MicService {
     private var pillLabel: NSTextField?
     private var pillWanted = false
     private var recoveryTries = 20
+    private var ticks = 0
+    private var talkKey: (Int?, [String]) = (nil, [])
+    private var muteKey: (Int?, [String]) = (nil, [])
     private var started = false
 
     func apply(_ settings: AudioSettings) {
         start()
-        GlobalHotKey.talk.register(keyCode: settings.talkKeyCode, modifiers: settings.talkModifiers)
-        GlobalHotKey.micMute.register(keyCode: settings.muteKeyCode, modifiers: settings.muteModifiers)
+        // Registering again would lose the release of a shortcut that is being held, so only a change does it.
+        if talkKey.0 != settings.talkKeyCode || talkKey.1 != settings.talkModifiers {
+            up("talk key")
+            talkKey = (settings.talkKeyCode, settings.talkModifiers)
+            GlobalHotKey.talk.register(keyCode: settings.talkKeyCode, modifiers: settings.talkModifiers)
+        }
+        if muteKey.0 != settings.muteKeyCode || muteKey.1 != settings.muteModifiers {
+            up("mute key")
+            muteKey = (settings.muteKeyCode, settings.muteModifiers)
+            GlobalHotKey.micMute.register(keyCode: settings.muteKeyCode, modifiers: settings.muteModifiers)
+        }
         pillWanted = settings.micPill
         showPill()
         if pillWanted || UserDefaults.standard.string(forKey: Self.markerKey) != nil { run() }
@@ -46,7 +58,11 @@ final class MicService {
     private var defaultMic: String? { AudioRuntime.controller?.defaultInput }
 
     func down(_ kind: MicHoldKind, holder: String) {
-        if !hold.holding { mic = defaultMic }
+        if !hold.holding {
+            let now = defaultMic
+            if now != mic { hold.forget() }
+            mic = now
+        }
         guard let mic else { flash("No microphone to mute"); return }
         set(hold.down(kind, holder: holder, currentlyMuted: AudioRuntime.controller?.inputMuted(uid: mic) ?? true, now: CACurrentMediaTime()))
         run()
@@ -57,11 +73,17 @@ final class MicService {
     /// The release will not come.
     func abort() { set(hold.abort()) }
 
+    /// A device went away: if a button is held, its release may have gone with it.
+    func deviceLost() { if hold.holding { abort() } }
+
     private func set(_ muted: Bool?) {
         guard let muted, let mic else { return }
-        if !muted { UserDefaults.standard.set(mic, forKey: Self.markerKey) }
+        // The marker means "a held push-to-talk has this microphone live". Restoring one that was live before is not that.
+        let talking = !muted && hold.holding
+        if talking { UserDefaults.standard.set(mic, forKey: Self.markerKey) }
         let ok = AudioRuntime.controller?.holdMute(uid: mic, muted: muted) ?? false
-        if ok && muted { UserDefaults.standard.removeObject(forKey: Self.markerKey) }
+        if !hold.holding { AudioRuntime.controller?.endHold() }
+        if ok && !talking && UserDefaults.standard.string(forKey: Self.markerKey) == mic { UserDefaults.standard.removeObject(forKey: Self.markerKey) }
         if !ok { flash(muted ? "Could not mute the microphone. It may still be live." : "Could not unmute the microphone") }
         showPill()
     }
@@ -77,8 +99,10 @@ final class MicService {
     private func tick() {
         set(hold.tick(now: CACurrentMediaTime()))
         if !hold.holding, let left = UserDefaults.standard.string(forKey: Self.markerKey) {
+            // Kept until it works (Wave Link may start late, the microphone may be unplugged): every tick at first, then every 5 seconds.
             recoveryTries -= 1
-            if AudioRuntime.controller?.holdMute(uid: left, muted: true) == true || recoveryTries <= 0 {
+            ticks += 1
+            if (recoveryTries > 0 || ticks % 10 == 0) && AudioRuntime.controller?.holdMute(uid: left, muted: true) == true {
                 UserDefaults.standard.removeObject(forKey: Self.markerKey)
             }
         }
@@ -94,6 +118,7 @@ final class MicService {
         if pill == nil {
             let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 110, height: 28), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             panel.level = .statusBar
+            panel.hidesOnDeactivate = false
             panel.isOpaque = false
             panel.backgroundColor = .clear
             panel.ignoresMouseEvents = true

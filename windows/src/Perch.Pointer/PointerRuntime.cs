@@ -45,7 +45,9 @@ internal sealed class PointerRuntime
         public MicHandler(PointerRuntime rt) => this.rt = rt;
         public string Kind => "micHold";
         private static string Holder(TriggerEvent source) => source.Trigger.ToString();
-        public void Down(ActionSpec a, TriggerEvent source) => rt.Post(() => rt.mic.Down(a.SystemAction == "pushToMute" ? MicHoldKind.Mute : MicHoldKind.Talk, Holder(source)));
+        // A wheel notch has no release, so there is nothing to hold.
+        public void Down(ActionSpec a, TriggerEvent source) { if (!source.Instant && source.Trigger != null) Press(a, source); }
+        private void Press(ActionSpec a, TriggerEvent source) => rt.Post(() => rt.mic.Down(a.SystemAction == "pushToMute" ? MicHoldKind.Mute : MicHoldKind.Talk, Holder(source)));
         public void Up(ActionSpec a, TriggerEvent source) => rt.Post(() => rt.mic.Up(Holder(source)));
         public void Cancel(ActionSpec a, TriggerEvent source) => rt.Post(() => rt.mic.Abort());
     }

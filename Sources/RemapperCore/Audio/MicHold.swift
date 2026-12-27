@@ -22,6 +22,9 @@ public struct MicHold: Sendable {
         return wanted
     }
 
+    /// The default microphone changed between holds: talk use belonged to the old one.
+    public mutating func forget() { if !holding { talkUsed = false } }
+
     public mutating func up(holder: String) -> Bool? { holds.removeValue(forKey: holder) == nil ? nil : wanted }
 
     /// A release may never come (lock, sleep, pause, quit, a lost device): mute if anything is held or talk has been used.
