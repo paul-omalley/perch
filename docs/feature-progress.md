@@ -51,3 +51,11 @@ No Mac is available, so none of this has been compiled or its Swift tests run:
 
 * .NET 8 SDK, `gh`, Node and `jq` are installed. The repo has `core.autocrlf=false`; generated files and golden help must stay LF (the Python generators write CRLF on Windows, so strip it).
 * After adding a command: `python tools/gen_automation_tables.py --golden --perch <windows perch.exe>`, `python tools/gen_settings_tables.py`, `python windows/tools/gen_catalog.py`.
+
+## 2.28.0: modifier + button/wheel
+
+- Done: `modifierBindings` section on both platforms, engine matching, sync, editor on the Buttons page.
+- Next: 2.29.0 button chords, 2.30.0 per-mouse acceleration. Later versions follow on.
+- Gaps: not in the automation API, `perch` or the cheat sheet.
+- Unverified: holding Ctrl/Alt/Shift/Win with a real button and wheel (including that Start and app menus do not open); the editor.
+- Mac not compiled: ModifierBindings.swift, Config, SyncItems, Engine.current, ButtonsPage.

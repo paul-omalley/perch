@@ -48,7 +48,7 @@ public struct RegistryItem: Codable, Equatable, Sendable {
 /// the key-use counts and battery history (measurements of this Mac's use); photos and pin positions (files that live on one Mac);
 /// history snapshots (they would grow without limit); audio device lists (the hidden and muted lists name devices by UID, which is per machine); and the sync password.
 public enum SyncItems {
-    public static let globalKeys = ["global/gate", "global/effects", "global/pointerSpeed", "global/scroll", "global/bindings", "global/macros", "global/ring", "global/sharedWheel", "global/keystrokes", "global/keepAwake", "global/desktop", "global/mirror", "global/pointerTools", "global/windowTools", "global/workspaces", "global/scenes", "global/zoomTools", "global/teleprompter", "global/talkTimer", "global/deskKvm", "global/cheatSheet", "global/home", "global/hyperKey"]
+    public static let globalKeys = ["global/gate", "global/effects", "global/pointerSpeed", "global/scroll", "global/bindings", "global/macros", "global/modifierBindings", "global/ring", "global/sharedWheel", "global/keystrokes", "global/keepAwake", "global/desktop", "global/mirror", "global/pointerTools", "global/windowTools", "global/workspaces", "global/scenes", "global/zoomTools", "global/teleprompter", "global/talkTimer", "global/deskKvm", "global/cheatSheet", "global/home", "global/hyperKey"]
 
     public static func profileKey(_ p: BindingProfile) -> String { "profile/\(p.device?.rawValue ?? "any")/\(p.app ?? "any")" }
 
@@ -61,6 +61,7 @@ public enum SyncItems {
         // Macros travel with the settings in the clear, the way the plain "Type some text" action does, so a backup or a sync holds
         // whatever text they type. They are never put in a backup's sealed section, which is for keyboard macros.
         put("global/macros", config.macroList)
+        put("global/modifierBindings", config.modifierBindings ?? [])
         for (id, s) in config.deviceSettings where !s.isEmpty { put("device/\(id)/settings", s) }
         for (id, o) in config.deviceOverrides where !o.isEmpty { put("device/\(id)/overrides", o) }
         for p in config.profiles { put(profileKey(p), p) }
@@ -79,6 +80,7 @@ public enum SyncItems {
         if let v = read("global/scroll", ScrollSettings.self) { config.scroll = v }
         if let v = read("global/bindings", [ButtonBinding].self) { config.bindings = v }
         if let v = read("global/macros", [PerchMacro].self) { config.macroList = v }
+        if let v = read("global/modifierBindings", [ModifierBinding].self) { config.modifierBindings = v.isEmpty ? nil : v }
         if let v = read("global/ring", RingSettings.self) { config.ring = v }
         if let v = read("global/sharedWheel", SharedWheelSettings.self) { config.sharedWheel = v }
         if let v = read("global/keystrokes", KeystrokeSettings.self) { config.keystrokes = v }
@@ -134,6 +136,7 @@ public enum SyncItems {
             case "pointerSpeed": return "Slow pointer (all mice)"
             case "scroll": return "Scroll mode (all mice)"
             case "macros": return "Macros (all devices)"
+            case "modifierBindings": return "Buttons with modifier keys"
             case "ring": return "Cursor ring and magnifier"
             case "sharedWheel": return "Wheel and smooth scrolling (all mice)"
             case "keystrokes": return "Keystrokes"

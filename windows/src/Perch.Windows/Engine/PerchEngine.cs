@@ -237,6 +237,7 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
     {
         Interlocked.Increment(ref generation);
         cache.Clear();
+        lock (configGate) usesModifiers = ModifierBindings.Read(config).Count > 0;
     }
 
     private void WatchConfig()
@@ -270,15 +271,31 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
 
     // ---- resolving bindings
 
+    private volatile bool usesModifiers;
+
+    /// <summary>Whether this press runs an entry that needs modifiers, which must then be lifted so they do not join what is sent.</summary>
+    private bool IsModified(TriggerEvent e)
+    {
+        if (!usesModifiers) return false;
+        var mods = InputSender.HeldModifierNames();
+        if (mods.Count == 0) return false;
+        AppConfig c;
+        lock (configGate) c = config;
+        return ModifierBindings.Match(ModifierBindings.Read(c), e.Device, foreground.Current, mods).Any(m => m.Trigger == e.Trigger);
+    }
+
     public PlannedBindings Resolved(string? device)
     {
         var app = foreground.Current;
-        var key = (device ?? "") + "|" + (app ?? "");
+        var mods = usesModifiers ? InputSender.HeldModifierNames() : Array.Empty<string>();
+        var key = (device ?? "") + "|" + (app ?? "") + "|" + string.Join("+", mods);
         if (cache.TryGetValue(key, out var hit)) return hit;
         var gen = Volatile.Read(ref generation);
         AppConfig c;
         lock (configGate) c = config;
-        var built = new PlannedBindings(c.Resolve(device, app));
+        var resolved = c.Resolve(device, app);
+        if (mods.Count > 0) resolved = ModifierBindings.Overlay(resolved, ModifierBindings.Match(ModifierBindings.Read(c), device, app, mods));
+        var built = new PlannedBindings(resolved);
         if (gen == Volatile.Read(ref generation)) cache[key] = built;      // do not cache a result built from a config that has since changed
         return built;
     }
@@ -360,8 +377,12 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
             }
             if (held.ContainsKey(e.Trigger)) return;                      // auto-repeat of a button that is already down
             Log.Info($"{DeviceKinds.Title(e.Device)}: {ControlCatalog.Title(e.Trigger, e.Device)} -> {Perch.Core.Catalog.ActionCatalog.Title(planned.Binding.Action)}  [{CurrentApp ?? "?"}]");
-            Begin(e, planned.Plan);
-            if (e.Instant) End(e.Trigger);                                // a wheel notch is a press and release in one
+            // Feature actions (effects, ring and so on) send no keys, so the held modifiers are left alone for them.
+            using (IsModified(e) && planned.Plan is not FeaturePlan ? InputSender.LiftModifiers() : null)
+            {
+                Begin(e, planned.Plan);
+                if (e.Instant) End(e.Trigger);                            // a wheel notch is a press and release in one
+            }
         }
         else End(e.Trigger);
     }

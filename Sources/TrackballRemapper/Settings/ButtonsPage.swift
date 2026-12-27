@@ -38,6 +38,7 @@ struct ButtonsContent: View {
         VStack(alignment: .leading, spacing: 0) {
             ControlListHeader(layout: layout, store: store)
             ControlList(controls: layout.controls, store: store, nav: nav, scrolls: !compact)
+            ModifierBindingsSection(store: store, controls: layout.controls)
         }
     }
 
@@ -75,6 +76,81 @@ struct ButtonsContent: View {
 }
 
 /// Logi Options+ and Perch cannot both run the Logitech buttons. Home's tonal attention card (the conflict tone), with how to stop it under a disclosure.
+/// Actions for a button or the wheel while modifier keys are held, for the page's device and app.
+private struct ModifierBindingsSection: View {
+    @ObservedObject var store: SettingsStore
+    let controls: [ControlSpec]
+    @State private var adding = false
+    @State private var keys: Set<String> = []
+    @State private var trigger = Trigger(.hidBit, 3)
+    @State private var row = ButtonRow()
+
+    private static let symbols = ["control": "⌃", "option": "⌥", "shift": "⇧", "command": "⌘"]
+
+    // Only controls Perch sees while they keep their normal job: the rest would be dead without the keys.
+    private var usable: [ControlSpec] {
+        controls.filter { $0.trigger.kind == .wheel || ($0.trigger.kind == .hidBit && (2...4).contains($0.trigger.value)) }
+    }
+
+    private func here(_ b: ModifierBinding) -> Bool { b.device == store.scope.device && b.app == store.scope.app }
+
+    private func title(_ b: ModifierBinding) -> String {
+        let held = ModifierBinding.names.filter(b.modifiers.contains).compactMap { Self.symbols[$0] }.joined()
+        let control = controls.first { $0.trigger == b.trigger }?.name ?? "\(b.trigger.kind) \(b.trigger.value)"
+        let action = ButtonRow(action: b.action).summary(macros: store.config.macroList)
+        return "\(held) \(control): \(action)"
+    }
+
+    private func save() {
+        var scratch = AppConfig(bindings: [])
+        scratch.setRow(row, for: trigger)
+        guard let action = scratch.bindings.first?.action, !keys.isEmpty else { return }
+        var list = (store.config.modifierBindings ?? []).filter { !(here($0) && $0.trigger == trigger && Set($0.modifiers) == keys) }
+        list.append(ModifierBinding(trigger: trigger, modifiers: ModifierBinding.names.filter(keys.contains), action: action,
+                                    device: store.scope.device, app: store.scope.app))
+        store.config.modifierBindings = list
+        adding = false
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("With modifier keys").font(.headline)
+            ForEach(Array((store.config.modifierBindings ?? []).enumerated()).filter { here($0.element) }, id: \.offset) { index, binding in
+                HStack {
+                    Text(title(binding))
+                    Spacer()
+                    Button("Remove") { store.config.modifierBindings?.remove(at: index) }
+                }
+            }
+            Button("Add…") { keys = []; row = ButtonRow(); trigger = usable.first?.trigger ?? trigger; adding = true }
+                .disabled(usable.isEmpty)
+        }
+        .padding(12)
+        .popover(isPresented: $adding) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    ForEach(ModifierBinding.names, id: \.self) { name in
+                        Toggle(Self.symbols[name] ?? name, isOn: Binding(
+                            get: { keys.contains(name) },
+                            set: { if $0 { keys.insert(name) } else { keys.remove(name) } }))
+                            .toggleStyle(.button)
+                    }
+                }
+                Picker("Control", selection: $trigger) {
+                    ForEach(usable, id: \.trigger) { Text($0.name).tag($0.trigger) }
+                }
+                ActionPicker(row: $row, defaultID: ActionCatalog.none, hidden: [ActionCatalog.ring], isTrackball: store.scope.device?.isTrackball ?? true)
+                if ParameterEditor.hasContent(row.actionID) {
+                    ParameterEditor(row: $row, globalSlowPercent: store.config.pointerSpeed.factor * 100, macros: store.config.macroList, material: true)
+                }
+                Button("Save", action: save).disabled(keys.isEmpty || row.actionID == ActionCatalog.none)
+            }
+            .padding()
+            .frame(width: 340)
+        }
+    }
+}
+
 private struct OptionsPlusWarning: View {
     @State private var showHow = false
     @PerchTypeface private var interfaceFont

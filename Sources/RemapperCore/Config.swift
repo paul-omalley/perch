@@ -315,6 +315,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     /// The macros that bindings can play, or nil while there are none (the file then has no `macros` key at all). Use `macroList`
     /// to read and change them. A build before macros ignores the key, and drops it the next time it saves.
     public var macros: [PerchMacro]?
+    /// What controls do while modifier keys are held, or nil while there are none. See `ModifierBinding`.
+    public var modifierBindings: [ModifierBinding]?
     /// The cursor ring: one for the whole Mac, since there is one pointer.
     public var ring: RingSettings
     /// How the wheel behaves on every mouse that has not been given its own choice. Software only: nothing here is written to a device.
@@ -406,6 +408,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         deviceOverrides = try c.decodeIfPresent([String: DeviceOverrides].self, forKey: .deviceOverrides) ?? [:]
         ring = try c.decodeIfPresent(RingSettings.self, forKey: .ring) ?? RingSettings()
         macros = try c.decodeIfPresent([PerchMacro].self, forKey: .macros)
+        modifierBindings = (try? c.decodeIfPresent([ModifierBinding].self, forKey: .modifierBindings)) ?? nil
         sharedWheel = try c.decodeIfPresent(SharedWheelSettings.self, forKey: .sharedWheel) ?? SharedWheelSettings()
         keystrokes = try c.decodeIfPresent(KeystrokeSettings.self, forKey: .keystrokes) ?? KeystrokeSettings()
         keepAwake = try c.decodeIfPresent(KeepAwakeSettings.self, forKey: .keepAwake) ?? KeepAwakeSettings()
