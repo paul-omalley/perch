@@ -42,6 +42,7 @@ internal static class CaptureCheck
         // Probe with a tiny off-taskbar magenta window that is closed immediately after checking the API call.
         var probe = new Window
         {
+            Style = null,      // the theme style would crash a plain window as it is shown
             Width = 80,
             Height = 40,
             Left = 40,

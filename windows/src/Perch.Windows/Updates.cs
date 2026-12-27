@@ -77,7 +77,7 @@ internal static class Updates
     /// <summary>A tray app has no window in front, so the box gets a topmost owner or it can open unseen.</summary>
     private static MessageBoxResult Box(string text, MessageBoxButton buttons, MessageBoxImage image)
     {
-        var owner = new Window { Width = 0, Height = 0, WindowStyle = WindowStyle.None, ShowInTaskbar = false, Topmost = true, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+        var owner = new Window { Style = null, Width = 0, Height = 0, WindowStyle = WindowStyle.None, ShowInTaskbar = false, Topmost = true, WindowStartupLocation = WindowStartupLocation.CenterScreen };
         owner.Show();
         owner.Activate();
         try { return MessageBox.Show(owner, text, "Perch", buttons, image); }
