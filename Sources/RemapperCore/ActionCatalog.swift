@@ -103,6 +103,7 @@ public enum ActionCatalog {
             CatalogEntry(press, "Short press and long press…", .pointer, nil),
             CatalogEntry(ring, "Actions Ring", .pointer, nil),
             CatalogEntry(haptic, "Haptic pulse (Spotlight 2)…", .pointer, nil),
+            CatalogEntry("toggleRatchet", "Switch the wheel between ratchet and free spin", .pointer, sys("toggleRatchet")),
             CatalogEntry("ringLens", "Cursor ring magnifier (hold)", .pointer, sys("ringLens")),
             CatalogEntry("ringLensToggle", "Cursor ring magnifier (press to open, press to close)", .pointer, sys("ringLensToggle")),
             CatalogEntry("cheatSheet", "Cheat sheet of this app's controls (hold)", .pointer, sys("cheatSheet")),

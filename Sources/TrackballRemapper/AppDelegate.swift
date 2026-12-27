@@ -146,6 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { MainActor.assumeIsolated { ConfigHistory.shared.recordMice(reason: .connected) } }
         engine.ensurePointerAttached()   // never start with a pointer left detached by a crash
         engine.onFlash = { [weak self] text in self?.flash(text) }
+        SystemActions.toggleRatchet = { [weak self] in DispatchQueue.main.async { MainActor.assumeIsolated { self?.toggleRatchet() } } }
         SystemActions.flash = { [weak self] text in DispatchQueue.main.async { self?.flash(text) } }
         ZoomToolsService.shared.flash = { [weak self] text in DispatchQueue.main.async { self?.flash(text, seconds: 4) } }
         TeleprompterService.shared.flash = { [weak self] text in DispatchQueue.main.async { self?.flash(text, seconds: 4) } }
@@ -1452,6 +1453,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func quit() { NSApp.terminate(nil) }
+
+    // MARK: Ratchet and free spin
+
+    /// Flips every connected mouse that has a ratchet, saved as its wheel mode like a choice on the Devices page.
+    @MainActor private func toggleRatchet() {
+        let mice = logitech.statuses.filter { $0.hasSmartShift && $0.kind != nil }
+        guard !mice.isEmpty else { flash("No ratchet to switch", seconds: 3); return }
+        var done: Set<DeviceKind> = []                 // two of a kind share one setting: flipping it twice would undo it
+        for mouse in mice {
+            guard let kind = mouse.kind, done.insert(kind).inserted else { continue }
+            var settings = config.deviceSettings(for: kind)
+            let next: DeviceSettings.WheelMode = (mouse.wheelMode ?? settings.wheelMode ?? .ratchet) == .freeSpin ? .ratchet : .freeSpin
+            settings.wheelMode = next
+            config.setDeviceSettings(settings, for: kind)
+            flash(next == .freeSpin ? "Free spin" : "Ratchet")
+        }
+    }
 
     // MARK: Status flash
 

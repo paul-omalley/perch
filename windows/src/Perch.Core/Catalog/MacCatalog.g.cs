@@ -12,6 +12,7 @@ public static partial class MacCatalog
         new("press", "Short press and long press…", CatalogCategory.Pointer, null),
         new("ring", "Actions Ring", CatalogCategory.Pointer, null),
         new("haptic", "Haptic pulse (Spotlight 2)…", CatalogCategory.Pointer, null),
+        new("toggleRatchet", "Switch the wheel between ratchet and free spin", CatalogCategory.Pointer, Spec.System("toggleRatchet")),
         new("ringLens", "Cursor ring magnifier (hold)", CatalogCategory.Pointer, Spec.System("ringLens")),
         new("ringLensToggle", "Cursor ring magnifier (press to open, press to close)", CatalogCategory.Pointer, Spec.System("ringLensToggle")),
         new("cheatSheet", "Cheat sheet of this app's controls (hold)", CatalogCategory.Pointer, Spec.System("cheatSheet")),

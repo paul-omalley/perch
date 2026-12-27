@@ -95,6 +95,8 @@ final class Engine {
     // Scroll mode: the ball scrolls instead of moving the pointer.
     private(set) var scrollModeActive = false
     private var scrollConverter = ScrollConverter()
+    private var scrollHeld = false
+    private var lastBallMove: TimeInterval = 0
     private var scrollCounts = MotionAccumulator()
     private var scrollTimer: DispatchSourceTimer?
     private var scrollPhaseOpen = false
@@ -266,7 +268,7 @@ final class Engine {
             }
         case .scrollMode:
             switch action.mode ?? .hold {
-            case .hold: setScrollMode(down)
+            case .hold: setScrollMode(down); scrollHeld = down
             case .toggle: if down { setScrollMode(!scrollModeActive) }
             }
         case .system:
@@ -702,6 +704,7 @@ final class Engine {
     func setScrollMode(_ on: Bool, mayGlide: Bool = true) {
         guard on != scrollModeActive else { return }
         scrollModeActive = on
+        scrollHeld = false
         scrollConverter.reset()
         scrollCounts.clear()
         Log.info("scroll mode \(on ? "ON" : "OFF")")
@@ -735,6 +738,11 @@ final class Engine {
 
     private func scrollTick() {
         let d = scrollCounts.drain()
+        if d.dx != 0 || d.dy != 0 {
+            // A toggled scroll mode has no release to free the axis lock, so a rest does.
+            if !scrollHeld && now - lastBallMove > 0.6 { scrollConverter.unlock() }
+            lastBallMove = now
+        }
         let out = scrollConverter.convert(dx: d.dx, dy: d.dy, settings: scrollSettings)
         if out.horizontal != 0 || out.vertical != 0 {
             // Reported first: a momentum glide this ball started ends (with its `ended`) before this output's `began`.

@@ -44,6 +44,12 @@ public struct ScrollSettings: Codable, Equatable, Sendable {
 public struct ScrollConverter {
     private var remainderX = 0.0
     private var remainderY = 0.0
+    private var travelX = 0.0
+    private var travelY = 0.0
+    private var lockedVertical: Bool?
+
+    /// Movement (counts) before the axis lock commits to a direction.
+    public static let lockDistance = 6.0
 
     public init() {}
 
@@ -53,8 +59,13 @@ public struct ScrollConverter {
     public mutating func convert(dx: Double, dy: Double, settings s: ScrollSettings)
         -> (horizontal: Int, vertical: Int) {
         var mx = dx, my = dy
-        if s.lockAxis {
-            if abs(my) >= abs(mx) { mx = 0 } else { my = 0 }
+        if s.lockAxis && s.horizontal {          // with sideways off there is nothing to lock out
+            // The first direction moved wins and is kept until the lock is released, so a wobble cannot switch axis mid-scroll.
+            if lockedVertical == nil {
+                travelX += abs(mx); travelY += abs(my)
+                if travelX + travelY >= Self.lockDistance { lockedVertical = travelY >= travelX }
+            }
+            if lockedVertical ?? (abs(my) >= abs(mx)) { mx = 0 } else { my = 0 }
         }
         if !s.horizontal { mx = 0 }
 
@@ -76,5 +87,11 @@ public struct ScrollConverter {
     public mutating func reset() {
         remainderX = 0
         remainderY = 0
+        unlock()
+    }
+
+    /// Forget the locked direction, keeping the fractions.
+    public mutating func unlock() {
+        travelX = 0; travelY = 0; lockedVertical = nil
     }
 }

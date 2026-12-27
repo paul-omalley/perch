@@ -44,7 +44,10 @@ struct ScrollConverterTests {
         let a = c.convert(dx: 1, dy: 6, settings: s)
         #expect(a.horizontal == 0 && a.vertical == 6)
         let b = c.convert(dx: 7, dy: 2, settings: s)
-        #expect(b.horizontal == 7 && b.vertical == 0)
+        #expect(b.horizontal == 0 && b.vertical == 2)      // the first direction is kept until released
+        c.unlock()
+        let after = c.convert(dx: 7, dy: 2, settings: s)
+        #expect(after.horizontal == 7 && after.vertical == 0)
     }
 
     @Test("Horizontal can be turned off")

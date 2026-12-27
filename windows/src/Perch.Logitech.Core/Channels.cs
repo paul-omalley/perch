@@ -87,6 +87,7 @@ public static class LogitechRegistration
     public static void RegisterKinds()
     {
         ActionPlanner.RegisterKind(ActionKinds.Haptic, spec => new FeaturePlan(OwnerId, ActionKinds.Haptic, spec));
+        ActionPlanner.RegisterSystemAction("toggleRatchet", spec => new FeaturePlan(OwnerId, "ratchet", spec));
     }
 
     /// <summary>The pattern a haptic action plays: its own waveform, or the default one.</summary>

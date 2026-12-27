@@ -51,7 +51,10 @@ public class ScrollConverterTests
         var a = c.Convert(1, 6, s);
         Assert.True(a.Horizontal == 0 && a.Vertical == 6);
         var b = c.Convert(7, 2, s);
-        Assert.True(b.Horizontal == 7 && b.Vertical == 0);
+        Assert.True(b.Horizontal == 0 && b.Vertical == 2);      // the first direction is kept until released
+        c.Unlock();
+        var after = c.Convert(7, 2, s);
+        Assert.True(after.Horizontal == 7 && after.Vertical == 0);
     }
 
     [Fact]
