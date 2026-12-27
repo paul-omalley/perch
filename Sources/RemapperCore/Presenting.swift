@@ -1,7 +1,7 @@
 import Foundation
 
 // The presenting tools: Keep Awake, Hide Desktop, Focus Dim and Mirror. Their look and behaviour are settings (synced); whether each one is
-// ON right now is not saved, so Perch never starts with a hidden desktop or a dimmed screen you forgot about.
+// ON right now is not synced; this computer remembers Hide Desktop and Focus Dim (see restoreSwitches).
 
 // MARK: - Keep Awake
 
@@ -241,6 +241,8 @@ public struct DesktopSettings: Codable, Equatable, Sendable {
     public var dimColor: RGBA
     /// Fade the dimming in and out as you move between windows.
     public var dimAnimates: Bool
+    /// Turn Hide Desktop and Focus Dim back on at the next start, if they were on.
+    public var restoreSwitches = true
     public var hideDesktopKeyCode: Int?
     public var hideDesktopModifiers: [String]
     public var dimKeyCode: Int?
@@ -265,6 +267,7 @@ public struct DesktopSettings: Codable, Equatable, Sendable {
         dimStyle = get(.dimStyle, d.dimStyle); dimSettleSeconds = get(.dimSettleSeconds, d.dimSettleSeconds)
         dimFadeSeconds = get(.dimFadeSeconds, d.dimFadeSeconds); dimIgnoreSystemPrompts = get(.dimIgnoreSystemPrompts, d.dimIgnoreSystemPrompts)
         dimBlurRadius = get(.dimBlurRadius, d.dimBlurRadius)
+        restoreSwitches = get(.restoreSwitches, true)
         hideDesktopKeyCode = (try? c.decodeIfPresent(Int.self, forKey: .hideDesktopKeyCode)) ?? nil
         hideDesktopModifiers = get(.hideDesktopModifiers, d.hideDesktopModifiers)
         dimKeyCode = (try? c.decodeIfPresent(Int.self, forKey: .dimKeyCode)) ?? nil; dimModifiers = get(.dimModifiers, d.dimModifiers)

@@ -264,6 +264,8 @@ internal sealed class SceneService : IDisposable
         else if (decision.ActivateSceneId is { } id) Activate(id, by: "auto");
     }
 
+    public bool IsActive => engine.Active != null;
+
     public void Dispose()
     {
         if (disposed) return;

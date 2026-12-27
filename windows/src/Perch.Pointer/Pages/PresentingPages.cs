@@ -12,7 +12,7 @@ namespace Perch.Pointer.Pages;
 
 /// <summary>
 /// What the three presenting-tool pages share: a body that is built again when the tool is turned on or off elsewhere (the tray menu, a button), so the
-/// switches on the page always say what is true. Whether a tool is on is never saved; only its look and behaviour are settings.
+/// switches on the page always say what is true. Whether a tool is on is not a setting; only its look and behaviour are.
 /// </summary>
 internal abstract class PresentingPageBase : PointerPageBase
 {
@@ -233,7 +233,7 @@ internal sealed class DesktopPage : PresentingPageBase
     public override string Title => "Hide Desktop and Focus Dim";
     public override SymbolRegular Icon => SymbolRegular.Desktop24;
     public override int Order => 35;
-    protected override string Detail => "Hide the desktop icons for a clean screen (the wallpaper stays), and dim everything but the window you are working in. Neither is on when Perch starts.";
+    protected override string Detail => "Hide the desktop icons for a clean screen (the wallpaper stays), and dim everything but the window you are working in.";
 
     private static DesktopService? Service => PointerFeature.Current?.Desktop;
 
@@ -266,6 +266,7 @@ internal sealed class DesktopPage : PresentingPageBase
             Ui.ToggleRow("Hide the desktop icons", null, service?.DesktopHidden ?? false, v => { if (v) service?.HideDesktop(); else service?.ShowDesktop(); }).Anchor("desktop.hide"),
             ShortcutRow(PresentingTool.HideDesktop, "Shortcut", "Hides or shows the desktop icons from anywhere.", s.HideDesktopKeyCode, s.HideDesktopModifiers, (c, m) => D(x => { x.HideDesktopKeyCode = c; x.HideDesktopModifiers = m; })),
         };
+        hideRows.Add(Ui.ToggleRow("Turn back on when Perch starts", "Hide Desktop and Focus Dim come back if they were on when Perch last closed.", s.RestoreSwitches, v => D(x => x.RestoreSwitches = v)).Anchor("desktop.restore"));
         if (service is { Problem.Length: > 0 } && !service.DesktopHidden) hideRows.Add(Ui.Notice(service.Problem, StatusTone.Warning));
         yield return Ui.Section("Hide Desktop", "Hides the desktop icons the way Explorer's own View menu does, so nothing is moved or deleted and the wallpaper stays. Perch checks that they really are hidden, and if Explorer shows them again it hides them again. They come back when you turn it off, when Perch quits, and at the next start if Perch was closed unexpectedly. Icons you had already hidden yourself are left hidden. Turn it on and off from here, the tray menu, or any button (Tools > Hide the desktop icons).",
             hideRows.ToArray());

@@ -2597,6 +2597,22 @@ public static class SettingsTableData
   "type": "list"
  },
  {
+  "default": true,
+  "description": "Turns Hide Desktop and Focus Dim back on when Perch starts, if they were on when it last closed.",
+  "key": "desktop.restoreSwitches",
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "desktop",
+  "tier": "safe",
+  "title": "Turn back on at start",
+  "type": "bool"
+ },
+ {
   "default": "circle",
   "description": "The shape of the Mirror window.",
   "enum": [

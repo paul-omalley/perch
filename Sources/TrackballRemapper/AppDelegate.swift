@@ -152,6 +152,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         TeleprompterService.shared.onSettingsChange = { [weak self] settings in self?.config.teleprompter = settings }
         MainActor.assumeIsolated {
             SceneService.shared.attach(store: store, isPaused: { [weak self] in !(self?.engine.enabled ?? true) }, flash: { [weak self] text in self?.flash(text) })
+            DispatchQueue.main.async { MainActor.assumeIsolated { DesktopService.shared.apply(store.config.desktop)
+                // A demo, snapshot or scratch-config run must not use or replace the real switches.
+                if !CommandLine.arguments.contains("--config-file") && !ProcessInfo.processInfo.environment.keys.contains(where: { $0.hasPrefix("PERCH_") }) { DesktopService.shared.restoreSwitches() } } }
             TalkTimerService.shared.attach(
                 store: store,
                 playHaptic: { [weak self] waveform, kind in self?.logitech.playHaptic(waveform, on: kind) },
@@ -650,6 +653,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HyperKeyController.shared.shutdown()      // let go of Command, Option, Control and Shift if Hyper is held, and give Caps Lock back
         engine.cancelEverything()   // lift any held shortcut and remove overlays
         ringOverlay.hide()          // cancelEverything closes the ring, which hides it; this makes sure
+        DesktopService.shared.stopRemembering()
         let sceneWasActive = SceneService.shared.status.active
         SceneService.shared.shutdown()
         // The restored settings are normally saved half a second later, which never comes while quitting.
