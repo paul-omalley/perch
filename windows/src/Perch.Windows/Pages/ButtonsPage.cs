@@ -281,7 +281,7 @@ internal sealed class ButtonsPage : PerchPage
         bool Here(ModifierBinding b) => b.Device == scope.Device && b.App == scope.App;
         var s = new StackPanel();
         s.Children.Add(Ui.Text("With modifier keys or a held button", 16, FontWeights.SemiBold));
-        s.Children.Add(Ui.Text("A different action for a button or the wheel while Ctrl, Alt, Shift or Win is held, or while another button is held. A button used to start such a pair does its own action when you let it go.", 13, null, secondary: true).WithMargin(0, 2, 0, 8));
+        s.Children.Add(Ui.Text("A different action for a button or the wheel while Ctrl, Alt, Shift or Win is held, or while another button is held. A button used to start such a pair does its own action only when you let it go, as a single press: holding it for push-to-talk, a long press or dragging no longer works.", 13, null, secondary: true).WithMargin(0, 2, 0, 8));
         foreach (var b in ModifierBindings.Read(ctx.Host.Config).Where(Here))
         {
             var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };

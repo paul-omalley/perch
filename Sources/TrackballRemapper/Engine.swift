@@ -68,7 +68,7 @@ final class Engine {
     /// key-up) runs the same action even if the app in front changed in between.
     private var pressedBindings: [Trigger: ButtonBinding] = [:]
     /// Chord-starting buttons that are down, and whether a second button has used them. Their own action waits for the release.
-    private var waitingStarters: [Trigger: (binding: ButtonBinding, used: Bool)] = [:]
+    private var waitingStarters: [Trigger: (binding: ButtonBinding, used: Bool, modified: Bool)] = [:]
     /// Mouse buttons whose press we swallowed, so the matching release is swallowed too.
     private var swallowedDown: Set<Int> = []
     private let gate: ActivationGate
@@ -231,18 +231,23 @@ final class Engine {
     func trigger(_ trigger: Trigger, down: Bool) {
         guard mode == .run, enabled else { return }
         if !down, let waiting = waitingStarters.removeValue(forKey: trigger) {
-            if !waiting.used { perform(waiting.binding.action, trigger: trigger, down: true); perform(waiting.binding.action, trigger: trigger, down: false) }
+            if !waiting.used {
+                ActionRunner.ignoreHeldModifiers = waiting.modified
+                perform(waiting.binding.action, trigger: trigger, down: true); perform(waiting.binding.action, trigger: trigger, down: false)
+                ActionRunner.ignoreHeldModifiers = false
+            }
             return
         }
         let binding: ButtonBinding
         if down {
             guard let b = current.binding(for: trigger) ?? Engine.defaultBinding(for: trigger) else { return }
-            if trigger.kind == .hidBit, config.chordStarters(device: activeDevice, app: frontmostApp).contains(trigger) {
-                waitingStarters[trigger] = (b, false)
+            // A button that completes a chord runs at once, even if it also starts another.
+            if let hold = config.chordHold(for: trigger, device: activeDevice, app: frontmostApp, holding: Set(waitingStarters.keys)) {
+                waitingStarters[hold]?.used = true
+            } else if trigger.kind == .hidBit, config.chordStarters(device: activeDevice, app: frontmostApp).contains(trigger) {
+                waitingStarters[trigger] = (b, false, config.resolved(device: activeDevice, app: frontmostApp).binding(for: trigger)?.action != b.action
+                    && config.modifierBindings?.contains(where: { $0.trigger == trigger && $0.action == b.action }) == true)
                 return
-            }
-            for entry in config.modifierBindings ?? [] where entry.trigger == trigger && entry.action == b.action {
-                if let hold = entry.hold { waitingStarters[hold]?.used = true }
             }
             pressedBindings[trigger] = b
             binding = b

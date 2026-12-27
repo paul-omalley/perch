@@ -120,6 +120,7 @@ private struct ModifierBindingsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("With modifier keys or a held button").font(.headline)
+            Text("A held button does its own action only when you let it go, as a single press.").font(.caption).foregroundStyle(.secondary)
             ForEach(Array((store.config.modifierBindings ?? []).enumerated()).filter { here($0.element) }, id: \.offset) { index, binding in
                 HStack {
                     Text(title(binding))

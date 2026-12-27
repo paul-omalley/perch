@@ -55,6 +55,20 @@ public extension AppConfig {
             && ($0.app == nil || ($0.app == app && profiles.contains { p in p.app == app })) }
     }
 
+    /// The entries that apply now, weakest first: a chord beats a modifier entry, then the narrower scope wins.
+    private func matching(device: DeviceKind?, app: String?, modifiers held: Set<String>, holding: Set<Trigger>) -> [ModifierBinding] {
+        func rank(_ b: ModifierBinding) -> Int { (b.hold != nil ? 4 : 0) + (b.app != nil ? 2 : 0) + (b.device != nil ? 1 : 0) }
+        return inScope(device: device, app: app).filter { b in
+            if let hold = b.hold { return b.modifiers.isEmpty && hold != b.trigger && holding.contains(hold) }
+            return !held.isEmpty && Set(b.modifiers) == held
+        }.sorted { rank($0) < rank($1) }
+    }
+
+    /// The held button whose chord `trigger` completes right now, or nil.
+    func chordHold(for trigger: Trigger, device: DeviceKind?, app: String?, holding: Set<Trigger>) -> Trigger? {
+        matching(device: device, app: app, modifiers: [], holding: holding).last { $0.trigger == trigger }?.hold
+    }
+
     /// The buttons that start a chord here. Their own action waits for the release, so the second button can be pressed.
     func chordStarters(device: DeviceKind?, app: String?) -> Set<Trigger> {
         Set(inScope(device: device, app: app).filter { $0.modifiers.isEmpty && $0.hold != $0.trigger }.compactMap(\.hold))
@@ -68,12 +82,7 @@ public extension AppConfig {
         for s in chordStarters(device: device, app: app) where s.kind == .hidBit && map[s] == nil {
             map[s] = ButtonBinding(s, ActionSpec(.mouseClick, button: s.value))
         }
-        let matches = inScope(device: device, app: app).filter { b in
-            if let hold = b.hold { return b.modifiers.isEmpty && hold != b.trigger && holding.contains(hold) }
-            return !held.isEmpty && Set(b.modifiers) == held
-        }
-        func rank(_ b: ModifierBinding) -> Int { (b.app != nil ? 2 : 0) + (b.device != nil ? 1 : 0) }
-        for m in matches.sorted(by: { rank($0) < rank($1) }) {
+        for m in matching(device: device, app: app, modifiers: held, holding: holding) {
             if m.action.kind == .passthrough { map.removeValue(forKey: m.trigger) }
             else { map[m.trigger] = ButtonBinding(m.trigger, m.action) }
         }
