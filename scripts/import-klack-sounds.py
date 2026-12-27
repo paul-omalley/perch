@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn the keyboard sound packs of an installed Klack.app into plain WAV files for Perch's keystroke sounds.
 
-Personal use only: the recordings are Klack's, so the WAVs stay in this private repository (like the vendor artwork) and are never shared.
+Personal use only: the recordings are Klack's, the WAVs are kept in this repository like the vendor artwork.
 
 What a .ksnd file is (worked out from the files):
   * 16-bit big-endian PCM at 44.1 kHz, stored BACKWARDS in time (every key-down peaks at the end of the file), followed by a 42-byte footer;

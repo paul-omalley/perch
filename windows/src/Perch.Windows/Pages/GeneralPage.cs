@@ -245,6 +245,8 @@ internal sealed class GeneralPage : PerchPage
             Ui.Section("App", null, rows.ToArray()),
             Ui.Section("Files", null, files.ToArray()),
             Ui.Section("About", null,
+                Ui.Row("Updates", "Asks GitHub for a newer version, only when you press this. Nothing is installed without asking.",
+                    Ui.ButtonFor("Check for Updates", () => (Application.Current as App)?.CheckForUpdates(), SymbolRegular.ArrowSync24)).Anchor("settings.updates"),
                 Ui.Row("Welcome", "Where Perch lives, opening it at login, and what an ELECOM mouse needs. It greets a first run once; this shows it again.",
                     Ui.ButtonFor("Show the welcome window", () => (Application.Current as App)?.ShowWelcome(), SymbolRegular.Info24)).Anchor("settings.welcome"),
                 Ui.Stack(6, about, note)));

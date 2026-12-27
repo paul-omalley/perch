@@ -10,7 +10,6 @@ dist/
 # A re-signed copy of a vendor app used for protocol tracing (see docs/captures).
 analysis/
 
-# NOTE: this repository also holds ELECOM's and Logitech's artwork, ELECOM's model catalogue and a product photo
-# (Resources/VendorArt, Resources/ElecomCatalog, archive/insta360-link/Insta360-Link.png), by the owner's choice, for personal use
-# in a PRIVATE repository so a fresh clone is the complete app. Do not make the repository public and do not share a clone or a
-# built package: they contain other companies' images.
+# NOTE: this public repository also holds ELECOM's and Logitech's artwork, ELECOM's model catalogue and a product photo
+# (Resources/VendorArt, Resources/ElecomCatalog, archive/insta360-link/Insta360-Link.png), by the owner's choice, so a fresh
+# clone is the complete app. They belong to their makers.

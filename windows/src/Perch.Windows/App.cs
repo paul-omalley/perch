@@ -181,6 +181,8 @@ internal sealed class App : Application
         if (pageId != null) main.Navigate(pageId);
     }
 
+    public void CheckForUpdates() => Updates.Check(Quit);
+
     private void Quit()
     {
         tray?.Dispose();

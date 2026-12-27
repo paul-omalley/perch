@@ -37,6 +37,7 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add(pauseItem);
         menu.Items.Add(new WF.ToolStripSeparator());
         menu.Items.Add("Settings…", null, (_, _) => show(null));
+        menu.Items.Add("Check for Updates…", null, (_, _) => (System.Windows.Application.Current as App)?.CheckForUpdates());
         menu.Items.Add("Quit Perch", null, (_, _) => quit());
         menu.Opening += (_, _) =>
         {
