@@ -873,6 +873,7 @@ internal sealed class TrayPopupController : IDisposable
     {
         var dialog = new Window
         {
+            Style = null,      // the theme style would crash a plain window as it is shown
             Title = "Keep Awake until",
             Width = 380,
             SizeToContent = SizeToContent.Height,

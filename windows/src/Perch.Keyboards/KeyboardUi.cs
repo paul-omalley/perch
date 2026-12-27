@@ -339,6 +339,7 @@ internal static class KeyboardUi
     {
         var window = new Window
         {
+            Style = null,      // the theme style would crash a plain window as it is shown
             Title = title, Width = 500, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = DialogOwner(),
         };
