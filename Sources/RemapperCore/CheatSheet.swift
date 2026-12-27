@@ -118,6 +118,8 @@ public enum CheatSheet {
             return "Macro"
         default: break
         }
+        var action = action.translatedForMac          // a Windows shortcut reads like the same one recorded here
+        if action.kind == .shortcut, action.keyCode != nil { action.target = nil }
         if let entry = ActionCatalog.entries.first(where: { $0.spec == action }) { return entry.title }
         switch action.kind {
         case .shortcut: return MacChord.describe(keyCode: action.keyCode, modifiers: action.modifiers) ?? "Keyboard shortcut"

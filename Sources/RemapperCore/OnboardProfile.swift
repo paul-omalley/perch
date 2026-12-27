@@ -194,6 +194,7 @@ public enum OnboardExport {
             guard spec.clickCount ?? 1 == 1, let b = spec.button, (0...4).contains(b) else { return nil }
             return .mouseButton(UInt16(1) << UInt16(b))
         case .shortcut:
+            let spec = spec.translatedForMac
             guard let code = spec.keyCode, let usage = hidUsage(forMacKeyCode: code) else { return nil }
             return .key(modifiers: modifierByte(spec.modifiers ?? []), usage: usage)
         case .media:

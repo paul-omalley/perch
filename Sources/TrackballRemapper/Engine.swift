@@ -277,6 +277,7 @@ final class Engine {
 
     /// Carry out one action for a press (`down`) or release of `trigger`.
     private func perform(_ action: ActionSpec, trigger: Trigger, down: Bool) {
+        let action = action.translatedForMac
         switch action.kind {
         case .effects:
             if (action.mode ?? .hold) == .toggle {
@@ -673,6 +674,7 @@ final class Engine {
     }
 
     private func fire(_ action: ActionSpec, allowMacro: Bool = false) {
+        let action = action.translatedForMac
         // A macro is never inside a gesture or a short/long press, so a macro cannot start a chain of them.
         if action.kind == .macro {
             if allowMacro { runMacro(action, owner: nil, down: true, instant: true) } else { Log.info("a macro cannot run inside a gesture or press; ignored") }
