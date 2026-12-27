@@ -39,6 +39,8 @@ internal sealed class ShareableLens : IDisposable
     private const int SWP_NOSIZE = 0x1, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
 
     private static bool? available;
+    /// <summary>Every lens's own windows, so that two lenses open together do not magnify each other. UI thread only.</summary>
+    private static readonly Dictionary<ShareableLens, IntPtr[]> open = new();
 
     private readonly IntPtr host, control;
     private readonly LensShape shape;
@@ -47,6 +49,7 @@ internal sealed class ShareableLens : IDisposable
     private double level;
     private byte alpha;
     private IntPtr[] leftOut = Array.Empty<IntPtr>();
+    private int sourceSide, childOffset = int.MinValue;
     private bool shown;
 
     private ShareableLens(IntPtr host, IntPtr control, LensShape shape, double cornerShare)
@@ -66,30 +69,59 @@ internal sealed class ShareableLens : IDisposable
             SetLayeredWindowAttributes(host, 0, 0, 2);
             var control = CreateWindowEx(0, "Magnifier", null, WS_CHILD | WS_VISIBLE | (showPointer ? MS_SHOWMAGNIFIEDCURSOR : 0), 0, 0, 1, 1, host, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
             if (control == IntPtr.Zero) { DestroyWindow(host); return null; }
-            return new ShareableLens(host, control, shape, cornerShare);
+            var lens = new ShareableLens(host, control, shape, cornerShare);
+            // Check that it can actually draw and leave windows out, before anything relies on it.
+            if (MagSetWindowTransform(control, Matrix(2)) && MagSetWindowSource(control, new RECT { Right = 1, Bottom = 1 }) && lens.LeaveOut(Array.Empty<IntPtr>())) return lens;
+            Log.Warn("Windows made a magnifier that would not work; copying the screen instead");
+            lens.Dispose();
+            return null;
         }
         catch (Exception e) { Log.Warn("Could not make a shareable magnifier: " + e.Message); return null; }
     }
 
+    private static float[] Matrix(float z) => new[] { z, 0, 0, 0, z, 0, 0, 0, 1 };
+
     /// <summary>Put the lens around the pointer, in screen pixels, so the point under the pointer stays put.</summary>
-    public void Update(PointD pointer, int diameter, double magnification, double opacity, IReadOnlyList<IntPtr> ownWindows)
+    /// <param name="redraw">Whether to draw the picture afresh (the frame rate decides while the pointer rests).</param>
+    public void Update(PointD pointer, int diameter, double magnification, double opacity, IReadOnlyList<IntPtr> ownWindows, bool redraw)
     {
         diameter = Math.Max(diameter, 2);
-        if (diameter != size) Resize(diameter);
+        if (diameter != size) { Resize(diameter); redraw = true; }
         if (magnification != level)
         {
             level = magnification;
-            var z = (float)level;
-            MagSetWindowTransform(control, new[] { z, 0, 0, 0, z, 0, 0, 0, 1 });
+            MagSetWindowTransform(control, Matrix((float)level));
+            redraw = true;
         }
-        LeaveOut(ownWindows);                           // before the source, so a new private window is never drawn
-        var source = Math.Max((int)Math.Round(size / level), 1);
-        int x = (int)Math.Round(pointer.X), y = (int)Math.Round(pointer.Y);
-        MagSetWindowSource(control, new RECT { Left = x - source / 2, Top = y - source / 2, Right = x - source / 2 + source, Bottom = y - source / 2 + source });
+        Place(diameter);
+        // Before anything is drawn, so a new private window never is. If Windows will not leave one out, show nothing at all.
+        if (!LeaveOut(ownWindows)) opacity = 0;
+        int x = (int)Math.Round(pointer.X), y = (int)Math.Round(pointer.Y), half = sourceSide / 2;
+        if (redraw) MagSetWindowSource(control, new RECT { Left = x - half, Top = y - half, Right = x - half + sourceSide, Bottom = y - half + sourceSide });
         SetWindowPos(host, IntPtr.Zero, x - size / 2, y - size / 2, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        Fade(opacity);
+        if (redraw) InvalidateRect(control, IntPtr.Zero, false);
+    }
+
+    public void Fade(double opacity)
+    {
         var a = (byte)Math.Round(Math.Clamp(opacity, 0, 1) * 255);
         if (a != alpha) { alpha = a; SetLayeredWindowAttributes(host, 0, a, 2); }
-        InvalidateRect(control, IntPtr.Zero, false);
+    }
+
+    /// <summary>
+    /// The control draws a whole number of source pixels scaled by the level, which rarely matches the lens exactly. Offsetting it
+    /// inside its window puts the pixel under the pointer at the lens's centre, so a click lands where it looks.
+    /// </summary>
+    private void Place(int diameter)
+    {
+        var half = (int)Math.Ceiling(diameter / 2.0 / level) + 1;
+        sourceSide = half * 2;
+        var drawn = (int)Math.Ceiling(sourceSide * level);
+        var offset = diameter / 2 - (int)Math.Round(half * level);
+        if (offset == childOffset) return;
+        childOffset = offset;
+        SetWindowPos(control, IntPtr.Zero, offset, offset, drawn, drawn, SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
     /// <summary>Show the lens on top, then raise the rim windows above it.</summary>
@@ -106,7 +138,7 @@ internal sealed class ShareableLens : IDisposable
     {
         size = diameter;
         SetWindowPos(host, IntPtr.Zero, 0, 0, size, size, 0x2 | SWP_NOZORDER | SWP_NOACTIVATE);
-        SetWindowPos(control, IntPtr.Zero, 0, 0, size, size, SWP_NOZORDER | SWP_NOACTIVATE);
+        childOffset = int.MinValue;
         var half = size / 2.0;
         IntPtr region;
         if (shape == LensShape.Circle) region = CreateEllipticRgn(0, 0, size, size);
@@ -123,19 +155,25 @@ internal sealed class ShareableLens : IDisposable
         SetWindowRgn(host, region, true);               // Windows owns the region from here
     }
 
-    private void LeaveOut(IReadOnlyList<IntPtr> ownWindows)
+    private bool LeaveOut(IReadOnlyList<IntPtr> ownWindows)
     {
-        var list = new List<IntPtr> { host };
-        list.AddRange(ownWindows);
+        open[this] = ownWindows.Prepend(host).ToArray();
+        var list = open.Values.SelectMany(w => w).ToList();
         EnumWindows((hwnd, _) =>
         {
             if (IsWindowVisible(hwnd) && GetWindowDisplayAffinity(hwnd, out var affinity) && affinity != 0) list.Add(hwnd);
             return true;
         }, IntPtr.Zero);
-        if (list.SequenceEqual(leftOut)) return;
-        leftOut = list.ToArray();
-        MagSetWindowFilterList(control, 0, leftOut.Length, leftOut);
+        if (list.SequenceEqual(leftOut)) return true;
+        var wanted = list.ToArray();
+        if (!MagSetWindowFilterList(control, 0, wanted.Length, wanted)) { Log.Warn("Windows would not leave windows out of the magnifier; hiding the lens"); return false; }
+        leftOut = wanted;                               // remembered only once accepted, so a refusal is tried again
+        return true;
     }
 
-    public void Dispose() => DestroyWindow(host);
+    public void Dispose()
+    {
+        open.Remove(this);
+        DestroyWindow(host);
+    }
 }

@@ -51,7 +51,7 @@ internal sealed class MagnifierSession : OverlaySession
     private double lastGrab = double.NegativeInfinity;
     private bool subscribed;
     private Func<PointD>? followPointer;
-    private PointD position;
+    private PointD position, drawnAt;
 
     /// <summary>Set up the lens, copy the screen (before any window is shown, so the copy is clean), and report whether it can run.</summary>
     public MagnifierSession(EffectSettings settings, PointD start, IReadOnlyList<MonitorInfo> monitors, Func<PointD>? followPointer)
@@ -111,7 +111,17 @@ internal sealed class MagnifierSession : OverlaySession
     {
         if (subscribed) { CompositionTarget.Rendering -= OnFrame; subscribed = false; }
         grabber.Dispose();
-        shareable?.Dispose();
+        FadeOutShareable();
+    }
+
+    /// <summary>Keep the picture fading with the rim, and take it away when the rim's window closes.</summary>
+    private void FadeOutShareable()
+    {
+        if (shareable is not { } lens) return;
+        var rim = Windows[0];
+        void Follow(object? s, EventArgs e) => lens.Fade(rim.Opacity);
+        CompositionTarget.Rendering += Follow;
+        rim.Closed += (_, _) => { CompositionTarget.Rendering -= Follow; lens.Dispose(); };
     }
 
     public override void Move(PointD p)
@@ -162,7 +172,10 @@ internal sealed class MagnifierSession : OverlaySession
     {
         if (shareable == null) return;
         // The rim windows do the fading; the lens follows them.
-        shareable.Update(position, (int)Math.Round(Radius() * 2) - 2, magnification, Windows[0].Opacity, Windows.Select(w => w.Hwnd).ToList());
+        var now = clock.Elapsed.TotalSeconds;
+        var redraw = position.X != drawnAt.X || position.Y != drawnAt.Y || now - lastGrab >= frameSeconds;
+        if (redraw) { lastGrab = now; drawnAt = position; }
+        shareable.Update(position, (int)Math.Round(Radius() * 2) - 2, magnification, Windows[0].Opacity, Windows.Select(w => w.Hwnd).ToList(), redraw);
     }
 
     /// <summary>Whether the last copy still covers everything the lens would show at the pointer now.</summary>

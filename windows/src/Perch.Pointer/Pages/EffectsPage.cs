@@ -364,7 +364,7 @@ internal sealed class EffectsPage : PointerPageBase, IAnchorAware
             magnifier.Add(Presets("Lens size presets", RingSettings.LensSizePresets, r.MagnifierLength, (x, v) => x.MagnifierLength = v));
             magnifier.Add(PageRows.Slider("Zoom", null, RingSettings.MinMagnification, RingSettings.MaxMagnification, r.MagnifierScale, v => Ring(x => x.MagnifierScale = Math.Round(v / 0.25) * 0.25), v => $"{v:0.00}x", 0.25));
             magnifier.Add(Presets("Zoom presets", RingSettings.ScalePresets, r.MagnifierScale, (x, v) => x.MagnifierScale = v));
-            magnifier.Add(Ui.ComboRow("Picture", null, new[] { MagnifierQuality.Crisp, MagnifierQuality.Smooth }, r.MagnifierQuality == MagnifierQuality.Crisp ? 0 : 1,
+            magnifier.Add(Ui.ComboRow("Picture", "Only where Windows cannot make a live magnifier itself.", new[] { MagnifierQuality.Crisp, MagnifierQuality.Smooth }, r.MagnifierQuality == MagnifierQuality.Crisp ? 0 : 1,
                 q => q == MagnifierQuality.Crisp ? "Crisp (sharp pixels)" : "Smooth", q => Ring(x => x.MagnifierQuality = q), 220));
             magnifier.Add(Ui.ComboRow("Scroll wheel or two-finger scroll changes the zoom", null, ScrollModes, Array.IndexOf(ScrollModes, r.MagnifierScrollZoom), ScrollModeName, m => Ring(x => x.MagnifierScrollZoom = m), 230));
         }
