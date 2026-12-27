@@ -78,6 +78,6 @@ No Mac is available, so none of this has been compiled or its Swift tests run:
 
 - Done: parity gap A8, both directions now. Mac only.
 - Next: K (Stream Deck and Raycast). 2.32.0 Mac catch-up stays held until a Mac is available.
-- Gaps: onboard-memory export and the API description still ignore a Windows shortcut on the Mac.
+- Gaps: the API description still ignores a Windows shortcut on the Mac.
 - Mac not compiled or tested: WindowsShortcut.swift and its tests, Engine, MacroPlayer, ButtonRow, CheatSheet, ButtonsPage.
 - Also in 2.31.0: fixed the Windows tray panel hanging off the screen on its first open (unverified by hand).

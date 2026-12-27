@@ -18,4 +18,10 @@ final class WindowsShortcutTests: XCTestCase {
         XCTAssertEqual(ActionSpec(.shortcut, keyCode: 1, target: "ctrl+t").translatedForMac.keyCode, 1)
         XCTAssertNil(ActionSpec(.typeText, target: "ctrl+t").translatedForMac.keyCode)
     }
+
+    func testSpecialChordsAndMediaKeys() {
+        XCTAssertEqual(WindowsShortcut.parse("ctrl+tab")?.modifiers, ["control"])
+        XCTAssertEqual(WindowsShortcut.parse("ctrl+backspace")?.modifiers, ["option"])
+        XCTAssertEqual(ActionSpec(.shortcut, target: "volumeup").translatedForMac.mediaKey, "volumeUp")
+    }
 }

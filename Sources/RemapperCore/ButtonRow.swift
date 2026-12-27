@@ -16,6 +16,8 @@ public struct ButtonRow: Equatable, Sendable {
     public var modifiers: [String]
     /// App/URL to open, shell command, or text to type.
     public var target: String
+    /// The text of a shortcut recorded on Windows, set only by loading one. It is written back unless the keys are changed.
+    public var windowsChord: String?
     /// Gesture button settings, when `actionID` is the gesture choice.
     public var gesture = GestureRows()
     /// Short and long press settings, when `actionID` is the press choice.
@@ -135,8 +137,9 @@ public struct ButtonRow: Equatable, Sendable {
             if let match = ActionCatalog.entries.first(where: { $0.spec == bare }) {
                 self.init(actionID: match.id)
             } else {
-                // A shortcut recorded on Windows keeps its text, so editing something else does not rewrite or lose it.
-                self.init(actionID: ActionCatalog.customShortcut, keyCode: a.keyCode, modifiers: a.modifiers ?? [], target: a.target ?? "")
+                let mac = a.translatedForMac          // a Windows shortcut shows, and is edited, as the keys the Mac presses
+                self.init(actionID: ActionCatalog.customShortcut, keyCode: mac.keyCode, modifiers: mac.modifiers ?? [])
+                if a.keyCode == nil { windowsChord = a.target }
             }
         case .launch:
             // A target that matches a catalogue place (Finder, Downloads) shows as that entry.
@@ -209,7 +212,13 @@ public struct ButtonRow: Equatable, Sendable {
         // The binding is kept while the detail is still empty so the choice sticks and the
         // detail field appears; the engine does nothing for an empty one.
         case ActionCatalog.customShortcut:
-            if keyCode == nil, !target.isEmpty { return binding(ActionSpec(.shortcut, target: target)) }
+            if let chord = windowsChord, !chord.isEmpty {
+                let mac = WindowsShortcut.parse(chord)
+                // Untouched (or with no Mac key at all), the Windows text is what stays in the file.
+                if mac == nil ? keyCode == nil : (keyCode == mac?.keyCode && Set(modifiers) == Set(mac?.modifiers ?? [])) {
+                    return binding(ActionSpec(.shortcut, target: chord))
+                }
+            }
             return binding(ActionSpec(.shortcut, keyCode: keyCode, modifiers: modifiers))
         case ActionCatalog.launch:
             return binding(ActionSpec(.launch, target: target))

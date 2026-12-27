@@ -761,7 +761,6 @@ extension ButtonRow {
         case ActionCatalog.ring:
             return ActionsRingSpec.summary(actions: ring.slots.filter { $0.actionID != ActionCatalog.none && $0.actionID != ActionCatalog.disable }.count)
         case ActionCatalog.customShortcut:
-            if keyCode == nil, let mac = WindowsShortcut.parse(target) { return KeyNames.description(keyCode: mac.keyCode, modifiers: mac.modifiers) }
             return keyCode == nil ? "Keyboard shortcut (not set)" : KeyNames.description(keyCode: keyCode, modifiers: modifiers)
         case ActionCatalog.launch, ActionCatalog.shell, ActionCatalog.typeText:
             let kind = ActionCatalog.title(for: actionID).replacingOccurrences(of: "…", with: "")

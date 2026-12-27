@@ -14,7 +14,6 @@ public enum WindowsShortcut {
             "enter": 36, "return": 36, "tab": 48, "space": 49, "backspace": 51, "esc": 53, "escape": 53,
             "delete": 117, "del": 117, "home": 115, "end": 119, "pageup": 116, "pagedown": 121,
             "left": 123, "right": 124, "down": 125, "up": 126,
-            "volumeup": 72, "volumedown": 73, "mute": 74,
             "num0": 82, "num1": 83, "num2": 84, "num3": 85, "num4": 86, "num5": 87, "num6": 88, "num7": 89, "num8": 91, "num9": 92,
         ]
         let function = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90]
@@ -35,14 +34,29 @@ public enum WindowsShortcut {
             else { return nil }
         }
         guard let code else { return nil }
+        // Where Command would do something else: tabs are Control+Tab on the Mac, and deleting a word is Option.
+        if held.contains("command"), [48, 51, 117].contains(code) {
+            held.remove("command")
+            held.insert(code == 48 ? "control" : "option")
+        }
         return (code, ["control", "option", "shift", "command"].filter(held.contains))
     }
+}
+
+public extension WindowsShortcut {
+    /// Volume and playback keys are not ordinary keys on the Mac.
+    static let mediaKeys = ["volumeup": "volumeUp", "volumedown": "volumeDown", "mute": "mute",
+                            "playpause": "playPause", "nexttrack": "next", "prevtrack": "previous"]
 }
 
 public extension ActionSpec {
     /// The action as the Mac runs it: a Windows shortcut gains its Mac key. The stored action is never changed.
     var translatedForMac: ActionSpec {
-        guard kind == .shortcut, keyCode == nil, let mac = WindowsShortcut.parse(target) else { return self }
+        guard kind == .shortcut, keyCode == nil else { return self }
+        if let media = WindowsShortcut.mediaKeys[(target ?? "").trimmingCharacters(in: .whitespaces).lowercased()] {
+            return ActionSpec(.media, mediaKey: media)
+        }
+        guard let mac = WindowsShortcut.parse(target) else { return self }
         var a = self
         a.keyCode = mac.keyCode
         a.modifiers = mac.modifiers
