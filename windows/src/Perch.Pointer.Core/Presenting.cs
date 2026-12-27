@@ -4,8 +4,8 @@ using System.Text.Json.Serialization;
 namespace Perch.Pointer.Core;
 
 // The presenting tools: Keep Awake, Hide Desktop, Focus Dim and Mirror. Their look and behaviour are settings (the top-level "keepAwake", "desktop"
-// and "mirror" sections of the config, the Mac's shape: Presenting.swift, so they sync). Whether each one is ON right now is never saved, so Perch
-// never starts with a hidden desktop, a dimmed screen or a camera on that you forgot about. Everything here is pure, so the rules are tested anywhere.
+// and "mirror" sections of the config, the Mac's shape: Presenting.swift, so they sync). Whether each one is ON right now is never synced, so another computer never
+// gets a hidden desktop, a dimmed screen or a camera on from this one (Hide Desktop and Focus Dim are remembered locally). Everything here is pure, so the rules are tested anywhere.
 
 // ---- Keep Awake
 

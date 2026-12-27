@@ -10,7 +10,7 @@ import RemapperCore
 ///
 /// Focus Dim puts a dark window per screen just behind the active window (or the active app's windows), so everything else is dimmed, while the
 /// menu bar and the Dock are left alone. It follows the active window as you move between windows and apps.
-/// Neither is saved as on: Perch never starts with a hidden desktop or a dimmed screen.
+/// Both come back at the next start if they were on, unless "Turn back on when Perch starts" is off.
 final class DesktopService: ObservableObject {
     static let shared = DesktopService()
 
@@ -51,11 +51,12 @@ final class DesktopService: ObservableObject {
         }
         // Looked at afterwards, so a Scene that is switching things on has finished saying it is active; and not while one is,
         // because what was on before it is what to come back to.
-        Publishers.CombineLatest($desktopHidden, $dimOn)
+        // Ending a Scene may change neither switch, so its state is watched too.
+        Publishers.CombineLatest3($desktopHidden, $dimOn, SceneService.shared.$status)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
+            .sink { [weak self] _, _, status in
                 MainActor.assumeIsolated {
-                    guard let self, !SceneService.shared.status.active else { return }
+                    guard let self, !status.active else { return }
                     defaults.set(self.desktopHidden, forKey: "switchHideDesktop")
                     defaults.set(self.dimOn, forKey: "switchFocusDim")
                 }

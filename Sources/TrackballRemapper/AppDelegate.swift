@@ -152,7 +152,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         TeleprompterService.shared.onSettingsChange = { [weak self] settings in self?.config.teleprompter = settings }
         MainActor.assumeIsolated {
             SceneService.shared.attach(store: store, isPaused: { [weak self] in !(self?.engine.enabled ?? true) }, flash: { [weak self] text in self?.flash(text) })
-            DispatchQueue.main.async { MainActor.assumeIsolated { DesktopService.shared.apply(store.config.desktop); DesktopService.shared.restoreSwitches() } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { DesktopService.shared.apply(store.config.desktop)
+                // A demo, snapshot or scratch-config run must not use or replace the real switches.
+                if !CommandLine.arguments.contains("--config-file") && !ProcessInfo.processInfo.environment.keys.contains(where: { $0.hasPrefix("PERCH_") }) { DesktopService.shared.restoreSwitches() } } }
             TalkTimerService.shared.attach(
                 store: store,
                 playHaptic: { [weak self] waveform, kind in self?.logitech.playHaptic(waveform, on: kind) },

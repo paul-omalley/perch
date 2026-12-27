@@ -12,7 +12,7 @@ namespace Perch.Pointer.Pages;
 
 /// <summary>
 /// What the three presenting-tool pages share: a body that is built again when the tool is turned on or off elsewhere (the tray menu, a button), so the
-/// switches on the page always say what is true. Whether a tool is on is never saved; only its look and behaviour are settings.
+/// switches on the page always say what is true. Whether a tool is on is not a setting; only its look and behaviour are.
 /// </summary>
 internal abstract class PresentingPageBase : PointerPageBase
 {
@@ -233,7 +233,7 @@ internal sealed class DesktopPage : PresentingPageBase
     public override string Title => "Hide Desktop and Focus Dim";
     public override SymbolRegular Icon => SymbolRegular.Desktop24;
     public override int Order => 35;
-    protected override string Detail => "Hide the desktop icons for a clean screen (the wallpaper stays), and dim everything but the window you are working in. Neither is on when Perch starts.";
+    protected override string Detail => "Hide the desktop icons for a clean screen (the wallpaper stays), and dim everything but the window you are working in.";
 
     private static DesktopService? Service => PointerFeature.Current?.Desktop;
 

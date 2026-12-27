@@ -11,7 +11,7 @@ namespace Perch.Pointer.Presenting;
 /// Hide Desktop and Focus Dim. Hide Desktop hides the desktop icons the way Explorer's own View menu does (nothing is moved or deleted, and the wallpaper stays), checks that they really are
 /// hidden, looks again every second while on, and always puts them back: on turning off, on exit, and at the next start if Perch was killed (a marker file is left while hidden).
 /// Icons the user had already hidden are never shown by Perch. Focus Dim darkens everything except the active window (or the active app's windows) and the taskbar.
-/// Neither is on when Perch starts.
+/// Both come back at the next start if they were on, unless "Turn back on when Perch starts" is off.
 /// </summary>
 internal sealed class DesktopService : IDisposable
 {

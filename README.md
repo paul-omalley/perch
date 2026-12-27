@@ -737,7 +737,7 @@ The menu bar panel has Output Device and Input Device pages to switch the defaul
 
 ## Presenting tools
 
-Each has a Home tile, a settings page, a row in the menu bar panel and a button action (`toggleKeepAwake`, `toggleHideDesktop`, `toggleFocusDim`, `toggleMirror`; Always On Top has `toggleAlwaysOnTop`). None is saved as on: Perch never starts with the Mac held awake or the desktop hidden.
+Each has a Home tile, a settings page, a row in the menu bar panel and a button action (`toggleKeepAwake`, `toggleHideDesktop`, `toggleFocusDim`, `toggleMirror`; Always On Top has `toggleAlwaysOnTop`). Hide Desktop and Focus Dim come back at the next start if they were on (**Turn back on when Perch starts**, on to begin with). Mirror never does.
 
 - **Keep Awake** runs Apple's own `/usr/bin/caffeinate` (`-di`, or `-i` when the screen saver may start; `-t` for a timer; `-w` so it ends if Perch quits). Modes: a time (15 minutes to 12 hours), until a clock time (`5pm`, `17:30`), while an app is open, until turned off, and weekly schedules typed as "Monday to Friday from 09:00 to 17:00" (a manual start wins; a manual off pauses that day's window). It can start when Perch starts and stops on low battery. A quick restart of Perch (an update, a crash, quit and reopen within 15 minutes) puts it back the way it was, with a "Keep Awake restored" notice and the original end time; a longer gap or a reboot starts with it off. Windows has no `caffeinate`, so it uses `SetThreadExecutionState` with the same modes. The menu bar icon shows when it is on (bird on a cup, cup badge, or solid; Windows has the same three on the tray icon).
 - **Hide Desktop** covers the desktop icons with your own wallpaper (captured with ScreenCaptureKit; needs Screen Recording).

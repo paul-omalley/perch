@@ -1,7 +1,7 @@
 import Foundation
 
 // The presenting tools: Keep Awake, Hide Desktop, Focus Dim and Mirror. Their look and behaviour are settings (synced); whether each one is
-// ON right now is not saved, so Perch never starts with a hidden desktop or a dimmed screen you forgot about.
+// ON right now is not synced; this computer remembers Hide Desktop and Focus Dim (see restoreSwitches).
 
 // MARK: - Keep Awake
 
