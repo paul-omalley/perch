@@ -120,7 +120,9 @@ public class AutomationV2CliConformanceTests
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var exit = await new CliRun(o, e, options, handler, cts.Token).RunAsync(argv);
             var problems = new List<string>(handler.Problems);
-            string Norm(string s) => s.Replace("\r\n", "\n").Replace(AutomationFiles.DiscoveryPath(dir), "<automation.json>");
+            // JSON output escapes the backslashes of a Windows path, so that form is replaced too.
+            string Norm(string s) => s.Replace("\r\n", "\n").Replace(AutomationFiles.DiscoveryPath(dir), "<automation.json>")
+                .Replace(AutomationFiles.DiscoveryPath(dir).Replace("\\", "\\\\"), "<automation.json>");
             if (expect["exit"] is { } ex && ex.GetValue<int>() != exit) problems.Add($"exit: expected {ex}, got {exit}. stdout: {Norm(o.ToString())} stderr: {Norm(e.ToString())}");
             foreach (var (name, text) in new[] { ("stdout", Norm(o.ToString())), ("stderr", Norm(e.ToString())) })
                 if (expect[name] is JsonValue ev && ev.TryGetValue<string>(out var want))

@@ -223,7 +223,13 @@ public sealed class AutomationServer : IDisposable
         try
         {
             using var cts = new CancellationTokenSource(WriteTimeout);
-            await WriteResponse(client.GetStream(), client, Port, Runtime.Router.ServerFull(null, "connections"), cts.Token).ConfigureAwait(false);
+            var stream = client.GetStream();
+            await WriteResponse(stream, client, Port, Runtime.Router.ServerFull(null, "connections"), cts.Token).ConfigureAwait(false);
+            // The request was never read, and Windows resets a connection closed with unread bytes, which can lose the reply. Finish sending, then read them.
+            client.Client.Shutdown(SocketShutdown.Send);
+            using var drain = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+            var rest = new byte[1024];
+            while (await stream.ReadAsync(rest, drain.Token).ConfigureAwait(false) > 0) { }
         }
         catch (Exception) { }
     }

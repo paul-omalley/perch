@@ -392,7 +392,7 @@ public sealed class CliEndToEndTests : IDisposable
         Assert.Equal((0, "Keep Awake on"), (legacy.Code, legacy.Out));
         Assert.Contains("POST /v1/command", old.Seen);
         var modern = await Run(Options(), old, "job", "list");
-        Assert.Equal(7, modern.Code); Assert.Contains("older than the perch tool.\nhint: Update Perch.", modern.Err);
+        Assert.Equal(7, modern.Code); Assert.Contains("older than the perch tool.\nhint: Update Perch.", modern.Err.Replace("\r\n", "\n"));
         Assert.Contains("older than the perch tool", (await Run(Options(), old, "doctor")).Out);
     }
 
