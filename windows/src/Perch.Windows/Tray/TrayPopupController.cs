@@ -78,6 +78,18 @@ internal sealed class TrayPopupController : IDisposable
             popup.Hide();
     }
 
+    private (RectD Anchor, RectD Screen, RectD Work) placedAt;
+
+    // Placed again whenever the size changes: before its first show the window has no height, and a subpage can be taller.
+    private void Place()
+    {
+        if (popup == null) return;
+        var height = Math.Max(120, Math.Min(popup.ActualHeight > 0 ? popup.ActualHeight : popup.DesiredSize.Height, popup.MaxHeight));
+        var (left, top) = WindowsTrayPlacement.Place(popup.Width, height, placedAt.Anchor, placedAt.Screen, placedAt.Work);
+        popup.Left = left;
+        popup.Top = top;
+    }
+
     private void Show()
     {
         try
@@ -97,11 +109,8 @@ internal sealed class TrayPopupController : IDisposable
             RenderCurrent();
             popup.UpdateLayout();
 
-            var winWidth = popup.Width;
-            var winHeight = Math.Max(120, Math.Min(popup.ActualHeight > 0 ? popup.ActualHeight : popup.DesiredSize.Height, popup.MaxHeight));
-            var (left, top) = WindowsTrayPlacement.Place(winWidth, winHeight, anchorDip, screenDip, workDip);
-            popup.Left = left;
-            popup.Top = top;
+            placedAt = (anchorDip, screenDip, workDip);
+            Place();
 
             isOpen = true;
             popup.Show();
@@ -121,6 +130,7 @@ internal sealed class TrayPopupController : IDisposable
     {
         if (popup != null) return;
         popup = new TrayPopupWindow();
+        popup.SizeChanged += (_, _) => Place();
         popup.BackRequested += () =>
         {
             if (navigation.Back()) RenderCurrent();
