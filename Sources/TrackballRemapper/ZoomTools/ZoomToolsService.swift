@@ -13,6 +13,7 @@ final class ZoomToolsService {
     private var previousApp: NSRunningApplication?
     private var resignObserver: NSObjectProtocol?
     private var token = 0
+    private var live: LiveDrawOverlay?
 
     /// Shows a short message on screen. Set by the app.
     var flash: ((String) -> Void)?
@@ -21,6 +22,7 @@ final class ZoomToolsService {
     var isDrawShowing: Bool { session?.mode == .draw }
     var isSessionShowing: Bool { session != nil }
     var isBreakRunning: Bool { breakSession != nil }
+    var liveMode: LiveDrawMode { live?.mode ?? .off }
     var currentSession: ZoomSession? { session }
     var currentBreak: BreakSession? { breakSession }
 
@@ -31,6 +33,11 @@ final class ZoomToolsService {
         GlobalHotKey.zoomStill.onPress = { [weak self] in self?.toggleZoom() }
         GlobalHotKey.zoomDraw.onPress = { [weak self] in self?.toggleDraw() }
         GlobalHotKey.breakTimer.onPress = { [weak self] in self?.toggleBreak() }
+        GlobalHotKey.liveDraw.onPress = { [weak self] in self?.toggleLive() }
+        GlobalHotKey.liveDrawThrough.onPress = { [weak self] in self?.toggleLiveThrough() }
+        GlobalHotKey.liveDraw.register(keyCode: settings.liveKeyCode, modifiers: settings.liveModifiers)
+        GlobalHotKey.liveDrawThrough.register(keyCode: settings.liveThroughKeyCode, modifiers: settings.liveThroughModifiers)
+        live?.apply(settings)
         GlobalHotKey.zoomStill.register(keyCode: settings.zoomKeyCode, modifiers: settings.zoomModifiers)
         GlobalHotKey.zoomDraw.register(keyCode: settings.drawKeyCode, modifiers: settings.drawModifiers)
         GlobalHotKey.breakTimer.register(keyCode: settings.breakKeyCode, modifiers: settings.breakModifiers)
@@ -61,6 +68,28 @@ final class ZoomToolsService {
             return Permissions.screenRecordingNeeded(for: "Zoom and Draw")
         }
         return nil
+    }
+
+    // MARK: Live draw
+
+    /// Ink over the running apps. Starting it while it is up ends it. No permission is needed: nothing is captured.
+    func toggleLive() { setLive(liveMode.toggled) }
+
+    func toggleLiveThrough() { setLive(liveMode.toggledThrough) }
+
+    private func setLive(_ mode: LiveDrawMode) {
+        if mode == .off { live?.close(); return }
+        if breakSession != nil { flash?("A break is on. End it first."); return }
+        if session != nil { endSession() }
+        if let live { live.set(mode); return }
+        let screen = OverlaySession.screen(containing: NSEvent.mouseLocation) ?? NSScreen.main ?? NSScreen.screens[0]
+        let overlay = LiveDrawOverlay(screen: screen, settings: settings)
+        overlay.say = { [weak self] text in self?.flash?(text) }
+        overlay.onModeChange = { [weak self, weak overlay] in
+            if let self, let overlay, overlay.mode == .off, self.live === overlay { self.live = nil }
+        }
+        live = overlay
+        overlay.set(mode)
     }
 
     // MARK: Zoom and Draw
@@ -155,6 +184,7 @@ final class ZoomToolsService {
 
     func endEverything(refocus: Bool = true) {
         token += 1
+        live?.close()
         let s = session, b = breakSession
         session = nil; breakSession = nil
         s?.close(); b?.close()

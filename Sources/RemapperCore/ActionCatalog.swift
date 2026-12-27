@@ -230,6 +230,8 @@ public enum ActionCatalog {
             CatalogEntry("toggleKeystrokes", "Turn Keystrokes (key caps and keyboard sounds) on or off", .tools, sys("toggleKeystrokes")),
             CatalogEntry("zoomStill", "Zoom the screen (a still picture you can pan, zoom and draw on)", .tools, sys("zoomStill")),
             CatalogEntry("zoomDraw", "Draw on the screen", .tools, sys("zoomDraw")),
+            CatalogEntry("liveDraw", "Live draw over the running apps", .tools, sys("liveDraw")),
+            CatalogEntry("liveDrawThrough", "Live draw: draw or click through", .tools, sys("liveDrawThrough")),
             CatalogEntry("breakTimer", "Start or end a break timer", .tools, sys("breakTimer")),
             CatalogEntry("teleprompterToggle", "Show or hide the teleprompter", .tools, sys("teleprompterToggle")),
             CatalogEntry("teleprompterPlayPause", "Play or pause the teleprompter", .tools, sys("teleprompterPlayPause")),

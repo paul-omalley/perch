@@ -53,6 +53,12 @@ final class AutomationExecutor {
             PointerToolsService.shared.showJump(); return .success(AutomationReply("Mouse Jump shown"))
         case "zoom" where verb == "show": return zoomMode(.zoom)
         case "draw" where verb == "show": return zoomMode(.draw)
+        case "draw" where verb == "live":
+            ZoomToolsService.shared.toggleLive()
+            return .success(AutomationReply(ZoomToolsService.shared.liveMode == .off ? "Live draw ended" : "Live draw"))
+        case "draw" where verb == "through":
+            ZoomToolsService.shared.toggleLiveThrough()
+            return .success(AutomationReply(ZoomToolsService.shared.liveMode == .clickThrough ? "Live draw: click-through" : "Live draw"))
         case "break" where verb == "start": return startBreak(inv)
         case "break" where verb == "stop":
             guard ZoomToolsService.shared.isBreakRunning else { return .success(AutomationReply("The break timer is not running")) }

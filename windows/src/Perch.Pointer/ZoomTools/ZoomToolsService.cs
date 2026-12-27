@@ -40,7 +40,9 @@ internal sealed class ZoomToolsService : IDisposable
         public void Dispose() => Key.Dispose();
     }
 
-    private readonly Slot zoomSlot = new("Zoom"), drawSlot = new("Draw"), breakSlot = new("Break timer");
+    private readonly Slot zoomSlot = new("Zoom"), drawSlot = new("Draw"), breakSlot = new("Break timer"),
+        liveSlot = new("Live draw"), throughSlot = new("Live draw click-through");
+    private LiveDrawWindow? live;
     private ZoomToolsSettings settings = new();
     private ZoomOverlayWindow? overlay;
     private BreakWindow? breakWindow;
@@ -66,12 +68,17 @@ internal sealed class ZoomToolsService : IDisposable
     public string? ZoomShortcutProblem => zoomSlot.Problem;
     public string? DrawShortcutProblem => drawSlot.Problem;
     public string? BreakShortcutProblem => breakSlot.Problem;
+    public string? LiveShortcutProblem => liveSlot.Problem;
+    public string? ThroughShortcutProblem => throughSlot.Problem;
+    public LiveDrawMode LiveMode => live?.Mode ?? LiveDrawMode.Off;
 
     public ZoomToolsService()
     {
         zoomSlot.Key.Pressed += () => Report(ShowZoom());
         drawSlot.Key.Pressed += () => Report(ShowDraw());
         breakSlot.Key.Pressed += () => Report(StartBreak(null, toggle: true));
+        liveSlot.Key.Pressed += () => Report(ToggleLive());
+        throughSlot.Key.Pressed += () => Report(ToggleLiveThrough());
     }
 
     private void Report((bool Ok, string Message) result) { if (!result.Ok) Say?.Invoke(result.Message); }
@@ -83,6 +90,9 @@ internal sealed class ZoomToolsService : IDisposable
         zoomSlot.Configure(settings.ZoomHotKey);
         drawSlot.Configure(settings.DrawHotKey);
         breakSlot.Configure(settings.BreakHotKey);
+        liveSlot.Configure(settings.LiveHotKey);
+        throughSlot.Configure(settings.LiveThroughHotKey);
+        live?.Apply(settings);
     }
 
     // ---- the modes
@@ -110,10 +120,45 @@ internal sealed class ZoomToolsService : IDisposable
         return Open(startZoomed: false);
     }
 
+    /// <summary>Live draw: ink over the running apps. Starting it while it is up ends it.</summary>
+    public (bool Ok, string Message) ToggleLive() => SetLive(LiveDrawModes.Toggle(LiveMode));
+
+    /// <summary>Switch live draw between drawing and clicking through; from off it starts drawing.</summary>
+    public (bool Ok, string Message) ToggleLiveThrough() => SetLive(LiveDrawModes.ToggleThrough(LiveMode));
+
+    private (bool Ok, string Message) SetLive(LiveDrawMode mode)
+    {
+        if (disposed) return (false, "Perch is closing.");
+        if (mode == LiveDrawMode.Off) { live?.Close(); return (true, "Live draw closed"); }
+        if (breakWindow != null) return (false, "A break is on. End it first.");
+        try
+        {
+            overlay?.CloseQuietly();
+            if (live == null)
+            {
+                if (FullDisplayWindow.DisplayUnderPointer() is not { } d) return (false, "Windows would not say which display the pointer is on.");
+                var window = new LiveDrawWindow(d, settings) { Say = text => Say?.Invoke(text) };
+                window.Closed += (_, _) => { if (ReferenceEquals(live, window)) live = null; Changed?.Invoke(); };
+                window.ModeChanged += () => Changed?.Invoke();
+                live = window;
+                window.Present();
+            }
+            else live.SetMode(mode);
+            return (true, mode == LiveDrawMode.Draw ? "Live draw" : "Live draw: click-through");
+        }
+        catch (Exception e)
+        {
+            Log.Error("Could not start live draw", e);
+            live = null;
+            return (false, "That did not work: " + e.Message);
+        }
+    }
+
     private (bool Ok, string Message) Open(bool startZoomed)
     {
         try
         {
+            live?.Close();
             var display = FullDisplayWindow.DisplayUnderPointer();
             if (display is not { } d) return (false, "Windows would not say which display the pointer is on.");
             var picture = ZoomOverlayWindow.Snapshot(d);          // before the window exists, so it is not in the picture
@@ -143,6 +188,7 @@ internal sealed class ZoomToolsService : IDisposable
             if (toggle) return (true, "Break ended");
         }
         overlay?.CloseQuietly();
+        live?.Close();
         try
         {
             var display = FullDisplayWindow.DisplayUnderPointer();
@@ -174,6 +220,7 @@ internal sealed class ZoomToolsService : IDisposable
     public void CloseAll()
     {
         try { overlay?.CloseQuietly(); } catch (Exception e) { Log.Warn("Could not close Zoom: " + e.Message); }
+        try { live?.Close(); } catch (Exception e) { Log.Warn("Could not close live draw: " + e.Message); }
         try { breakWindow?.CloseQuietly(); } catch (Exception e) { Log.Warn("Could not close the break timer: " + e.Message); }
     }
 
@@ -182,6 +229,6 @@ internal sealed class ZoomToolsService : IDisposable
         if (disposed) return;
         CloseAll();
         disposed = true;
-        zoomSlot.Dispose(); drawSlot.Dispose(); breakSlot.Dispose();
+        zoomSlot.Dispose(); drawSlot.Dispose(); breakSlot.Dispose(); liveSlot.Dispose(); throughSlot.Dispose();
     }
 }

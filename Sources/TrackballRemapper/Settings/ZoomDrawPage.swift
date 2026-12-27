@@ -41,6 +41,7 @@ struct ZoomDrawPage: View {
                 MaterialActionsBlock {
                     MaterialButton(title: "Try zoom", systemImage: "plus.magnifyingglass", style: .filled, size: .small) { start("zoom.tryZoom") { ZoomToolsService.shared.begin(.zoom) } }
                     MaterialButton(title: "Try draw", systemImage: "pencil.tip", style: .tonal, size: .small) { start("zoom.tryDraw") { ZoomToolsService.shared.begin(.draw) } }
+                    MaterialButton(title: "Live draw", systemImage: "pencil.and.outline", style: .tonal, size: .small) { start("zoom.liveDraw") { ZoomToolsService.shared.toggleLive() } }
                     MaterialButton(title: "Start a break", systemImage: "timer", style: .tonal, size: .small) { start("zoom.break") { ZoomToolsService.shared.startBreak() } }
                 }
             }
@@ -50,6 +51,8 @@ struct ZoomDrawPage: View {
                 MaterialShortcutItem(title: "Zoom", keyCode: binding(\.zoomKeyCode), modifiers: binding(\.zoomModifiers), anchor: "zoom.shortcuts")
                 MaterialShortcutItem(title: "Draw", keyCode: binding(\.drawKeyCode), modifiers: binding(\.drawModifiers))
                 MaterialShortcutItem(title: "Break timer", keyCode: binding(\.breakKeyCode), modifiers: binding(\.breakModifiers))
+                MaterialShortcutItem(title: "Live draw", keyCode: binding(\.liveKeyCode), modifiers: binding(\.liveModifiers), anchor: "draw.live")
+                MaterialShortcutItem(title: "Live draw: click through", keyCode: binding(\.liveThroughKeyCode), modifiers: binding(\.liveThroughModifiers))
             }
 
             MaterialSettingsSection("Zoom") {
@@ -65,6 +68,11 @@ struct ZoomDrawPage: View {
                 MaterialSliderItem(title: "Highlighter strength", value: Binding(get: { s.highlighterOpacity * 100 }, set: { store.config.zoomTools.highlighterOpacity = $0 / 100 }),
                                    range: 10...80, step: 5, format: "%.0f%%")
                 MaterialSliderItem(title: "Text size", value: binding(\.textSize), range: 12...200, step: 2, format: "%.0f pt")
+            }
+
+            MaterialSettingsSection("Live draw", footer: "The apps keep running underneath. Space clicks through, L switches laser ink, N numbered steps, E erases, Command Z undoes, Esc ends.") {
+                MaterialSwitchItem("Start with laser ink", isOn: binding(\.liveLaser))
+                MaterialSliderItem(title: "Laser ink lasts", value: binding(\.laserSeconds), range: LiveInk.laserRange, step: 0.5, format: "%.1f s", defaultValue: ZoomToolsSettings().laserSeconds)
             }
 
             MaterialSettingsSection("Break timer", footer: "Up and Down (or plus and minus) add or remove a minute while it runs. Esc ends it.") {

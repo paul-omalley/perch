@@ -32,6 +32,10 @@ final class GlobalHotKey {
     /// The cheat sheet, shown while the shortcut is held.
     static let cheatSheet = GlobalHotKey(id: 20, name: "Cheat sheet")
 
+    /// Live draw, and its switch between drawing and click-through.
+    static let liveDraw = GlobalHotKey(id: 21, name: "Live draw")
+    static let liveDrawThrough = GlobalHotKey(id: 22, name: "Live draw click-through")
+
     private static var instances: [UInt32: GlobalHotKey] = [:]
     private static var handlerInstalled = false
 

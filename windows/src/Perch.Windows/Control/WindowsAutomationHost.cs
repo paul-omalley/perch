@@ -199,6 +199,8 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             case "workspace": return RunWorkspace(inv);
             case "zoom" when verb == "show": return Outcome(PointerFeature.ShowZoom());
             case "draw" when verb == "show": return Outcome(PointerFeature.ShowDraw());
+            case "draw" when verb == "live": return Outcome(PointerFeature.ToggleLiveDraw());
+            case "draw" when verb == "through": return Outcome(PointerFeature.ToggleLiveDrawThrough());
             case "break" when verb == "start": return Outcome(PointerFeature.StartBreak(inv.Has("minutes") ? (int)Math.Round(inv.Number("minutes")!.Value) : null, toggle: false));
             case "break" when verb == "stop": return Outcome(PointerFeature.StopBreak());
             case "teleprompter": return Teleprompter(verb, inv);

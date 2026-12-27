@@ -17,7 +17,7 @@ _perch_next() {
     "always-on-top") echo "on off toggle" ;;
     "mouse-jump") echo "show" ;;
     "zoom") echo "show" ;;
-    "draw") echo "show" ;;
+    "draw") echo "show live through" ;;
     "break") echo "start stop status" ;;
     "teleprompter") echo "show hide toggle play pause toggle-play speed jump open load" ;;
     "scene") echo "on off toggle" ;;

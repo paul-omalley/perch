@@ -1179,6 +1179,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let pinned = AlwaysOnTopService.shared
         s.pinOn = pinned.isOn; s.pinDetail = pinned.detail; s.pinCount = pinned.count
         let z = ZoomToolsService.shared, zs = z.settings
+        s.liveDraw = z.liveMode
+        s.liveShortcut = zs.liveKeyCode.map { KeyNames.description(keyCode: $0, modifiers: zs.liveModifiers) }
+        s.liveThroughShortcut = zs.liveThroughKeyCode.map { KeyNames.description(keyCode: $0, modifiers: zs.liveThroughModifiers) }
         s.zoomShowing = z.isZoomShowing; s.drawShowing = z.isDrawShowing; s.breakRunning = z.isBreakRunning; s.breakMinutes = zs.breakMinutes
         s.zoomShortcut = zs.zoomKeyCode.map { KeyNames.description(keyCode: $0, modifiers: zs.zoomModifiers) }
         s.drawShortcut = zs.drawKeyCode.map { KeyNames.description(keyCode: $0, modifiers: zs.drawModifiers) }
@@ -1254,6 +1257,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The panel has closed; these start a moment later, once the pointer's display is the one you were using.
         case .toggleZoom: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleZoom() }
         case .toggleDraw: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleDraw() }
+        case .toggleLiveDraw: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleLive() }
+        case .toggleLiveThrough: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleLiveThrough() }
         case .toggleBreak: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleBreak() }
         case .startBreak(let minutes): DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.startBreak(minutes: minutes) }
         case .toggleTeleprompter: TeleprompterService.shared.toggle()

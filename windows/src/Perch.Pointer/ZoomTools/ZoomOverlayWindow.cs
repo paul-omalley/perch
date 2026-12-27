@@ -193,7 +193,7 @@ internal sealed partial class ZoomOverlayWindow : FullDisplayWindow
     private static Color ColourOf(RGBA c, double alpha = 1) =>
         Color.FromArgb((byte)Math.Round(Math.Clamp(alpha, 0, 1) * 255), (byte)Math.Round(Math.Clamp(c.R, 0, 1) * 255), (byte)Math.Round(Math.Clamp(c.G, 0, 1) * 255), (byte)Math.Round(Math.Clamp(c.B, 0, 1) * 255));
 
-    private static Brush BrushOf(RGBA c, double alpha = 1) { var b = new SolidColorBrush(ColourOf(c, alpha)); b.Freeze(); return b; }
+    internal static Brush BrushOf(RGBA c, double alpha = 1) { var b = new SolidColorBrush(ColourOf(c, alpha)); b.Freeze(); return b; }
 
     private static Geometry GeometryOf(DrawStroke stroke) => geometries.GetValue(stroke, s =>
     {
@@ -261,7 +261,7 @@ internal sealed partial class ZoomOverlayWindow : FullDisplayWindow
         }
     }
 
-    private static void PaintStroke(DrawingContext dc, DrawStroke s)
+    internal static void PaintStroke(DrawingContext dc, DrawStroke s)
     {
         var brush = BrushOf(s.Colour, s.Alpha);
         if (IsDot(s))

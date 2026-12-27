@@ -5,6 +5,8 @@ Usage:
 
 Commands:
   show      Draw on the pointer's display (or leave)
+  live      Live draw over the running apps (or end it)
+  through   Live draw: switch drawing and click-through
 
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch

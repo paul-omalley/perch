@@ -309,7 +309,7 @@ public class V1CompatibilityTests
     [Fact]
     public async Task EveryOneOfTheFiftyCommandIdsStillRunsThroughV1()
     {
-        Assert.Equal(75, Automation.Commands.Count);
+        Assert.Equal(77, Automation.Commands.Count);
         foreach (var info in Automation.Commands)
         {
             var args = new JsonObject();

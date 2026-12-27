@@ -80,6 +80,7 @@ internal sealed class ZoomDrawPage : PresentingPageBase
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         buttons.Children.Add(Ui.ButtonFor("Try zoom", () => Run(PointerFeature.ShowZoom()), SymbolRegular.ZoomIn24, accent: true));
         buttons.Children.Add(Ui.ButtonFor("Try draw", () => Run(PointerFeature.ShowDraw()), SymbolRegular.Pen24));
+        buttons.Children.Add(Ui.ButtonFor("Live draw", () => Run(PointerFeature.ToggleLiveDraw()), SymbolRegular.Pen24));
         buttons.Children.Add(Ui.ButtonFor(service?.BreakRunning == true ? "End the break" : "Start a break", () => Run(PointerFeature.StartBreak(null, toggle: true)), SymbolRegular.Timer24));
         tryRows.Add(Ui.Row("Try it", "Zoom and Draw take a still picture of the display the pointer is on, so use a shortcut, the tray menu or a button for the real thing. Esc leaves.", buttons));
         yield return Ui.Section("Zoom and Draw", "It can also be started from the tray menu, from any button (in the Tools actions) and from automation: perch zoom show, perch draw show, perch break start --minutes 5.", tryRows.ToArray());
@@ -89,6 +90,8 @@ internal sealed class ZoomDrawPage : PresentingPageBase
             Shortcut("Zoom", "A still picture of the display the pointer is on, zoomed in.", s.ZoomKeyCode, s.ZoomModifiers, (x, c, m) => { x.ZoomKeyCode = c; x.ZoomModifiers = m; }).Anchor("zoom.shortcuts"),
             Shortcut("Draw", "Draw on the picture, or on the screen at normal size when there is no zoom.", s.DrawKeyCode, s.DrawModifiers, (x, c, m) => { x.DrawKeyCode = c; x.DrawModifiers = m; }),
             Shortcut("Break timer", "A full-screen countdown. Press it again to end the break.", s.BreakKeyCode, s.BreakModifiers, (x, c, m) => { x.BreakKeyCode = c; x.BreakModifiers = m; }),
+            Shortcut("Live draw", "Draw over the running apps. Press it again to end.", s.LiveKeyCode, s.LiveModifiers, (x, c, m) => { x.LiveKeyCode = c; x.LiveModifiers = m; }).Anchor("draw.live"),
+            Shortcut("Live draw: click through", "Switch between drawing and using the apps underneath. The ink stays.", s.LiveThroughKeyCode, s.LiveThroughModifiers, (x, c, m) => { x.LiveThroughKeyCode = c; x.LiveThroughModifiers = m; }),
             problemHost);
         RefreshProblem();
 
@@ -103,6 +106,11 @@ internal sealed class ZoomDrawPage : PresentingPageBase
             PageRows.Slider("Highlighter strength", "How solid a highlighter stroke is (Shift with a colour key). Lower lets more of the picture show through.", 10, 80, Math.Round(Math.Clamp(s.HighlighterOpacity, 0.1, 0.8) * 100),
                 v => Z(x => x.HighlighterOpacity = Math.Round(v / 5) * 5 / 100), v => $"{v:0}%", 5),
             PageRows.Slider("Text size", "In pixels on the screen. The wheel changes it while you type.", 12, 200, Math.Clamp(s.TextSize, 12, 200), v => Z(x => x.TextSize = Math.Round(v / 2) * 2), v => $"{v:0} px", 2));
+
+        yield return Ui.Section("Live draw", "Unlike Draw, the apps keep running underneath. L switches laser ink and N numbered step stamps while you draw.",
+            Ui.ToggleRow("Start with laser ink", "Ink that fades away by itself.", s.LiveLaser, v => Z(x => x.LiveLaser = v)),
+            PageRows.Slider("Laser ink lasts", "How long a laser stroke stays before it has faded.", LiveInk.MinLaserSeconds, LiveInk.MaxLaserSeconds, Math.Clamp(s.LaserSeconds, LiveInk.MinLaserSeconds, LiveInk.MaxLaserSeconds),
+                v => Z(x => x.LaserSeconds = Math.Round(v * 2) / 2), v => $"{v:0.#} s", 0.5));
 
         var sounds = ZoomToolsSettings.BreakSounds;
         var soundAlias = ZoomToolsSettings.WindowsSoundAlias(s.BreakSoundName);
@@ -128,6 +136,7 @@ internal sealed class ZoomDrawPage : PresentingPageBase
         yield return Ui.Section("Keys while it is on", null,
             Ui.Text("Zoom: move the mouse to pan. The wheel, Up and Down zoom. A left click starts drawing. Ctrl+C copies the picture, Ctrl+S saves a PNG, Esc or a right click leaves.", 13),
             Ui.Text("Draw: drag to draw. Shift is a straight line, Ctrl a rectangle, Tab an ellipse, Shift+Ctrl an arrow. R G B O Y P pick a colour; Shift with one is a highlighter. [ and ] or Alt+wheel change the width. E erases everything, Ctrl+Z undoes. W is a whiteboard, K a blackboard (again to go back). T is text: click, type, then Esc or Enter; the wheel changes the size. Space puts the pointer in the middle. Esc or a right click leaves drawing (back to the zoom if it started there). Ctrl+C copies and Ctrl+S saves.", 13),
+            Ui.Text("Live draw: drag to draw (Shift, Ctrl, Tab and Shift+Ctrl make shapes as in Draw). R G B O Y P pick a colour, [ and ] the width, E erases, Ctrl+Z undoes. L is laser ink, N numbered steps. Space clicks through; use the click-through shortcut or the tray to come back. Esc or a right click ends it.", 13),
             Ui.Text("Break timer: Up and Down (or + and -) add or take off a minute. Esc ends it. At zero it says Break over.", 13));
     }
 
@@ -142,7 +151,7 @@ internal sealed class ZoomDrawPage : PresentingPageBase
         if (problemHost == null) return;
         problemHost.Children.Clear();
         var service = Service;
-        foreach (var (what, problem) in new[] { ("Zoom", service?.ZoomShortcutProblem), ("Draw", service?.DrawShortcutProblem), ("Break timer", service?.BreakShortcutProblem) })
+        foreach (var (what, problem) in new[] { ("Zoom", service?.ZoomShortcutProblem), ("Draw", service?.DrawShortcutProblem), ("Break timer", service?.BreakShortcutProblem), ("Live draw", service?.LiveShortcutProblem), ("Click through", service?.ThroughShortcutProblem) })
             if (problem != null) problemHost.Children.Add(Ui.Notice(what + ": " + problem, StatusTone.Warning));
     }
 

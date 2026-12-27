@@ -584,6 +584,8 @@ internal sealed class PointerRuntime
             case "toggleAlwaysOnTop": if (down) FlashHud.Show(pins.Toggle().Message, 2.2); break;
             case "zoomStill": if (down && zoomTools.ShowZoom() is { Ok: false } zoomProblem) FlashHud.Show(zoomProblem.Message, 2.2); break;
             case "zoomDraw": if (down && zoomTools.ShowDraw() is { Ok: false } drawProblem) FlashHud.Show(drawProblem.Message, 2.2); break;
+            case "liveDraw": if (down && zoomTools.ToggleLive() is { Ok: false } liveProblem) FlashHud.Show(liveProblem.Message, 2.2); break;
+            case "liveDrawThrough": if (down && zoomTools.ToggleLiveThrough() is { Ok: false } throughProblem) FlashHud.Show(throughProblem.Message, 2.2); break;
             case "breakTimer": if (down && zoomTools.StartBreak(null, toggle: true) is { Ok: false } breakProblem) FlashHud.Show(breakProblem.Message, 2.2); break;
         }
     }
