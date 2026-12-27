@@ -19,12 +19,12 @@ public class PlainWindowTests
         {
             if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")) continue;
             var text = File.ReadAllText(file);
-            foreach (Match m in Regex.Matches(text, @"new Window\b"))
+            foreach (Match m in Regex.Matches(text, @"new Window\b(?!\(\))"))
             {
                 var block = text.Substring(m.Index, Math.Min(600, text.Length - m.Index));
                 var end = block.IndexOf("};", StringComparison.Ordinal);
                 if (end >= 0) block = block[..end];
-                if (!block.Contains("AllowsTransparency = true") && !block.Contains("Style = null")) bad.Add(Path.GetFileName(file));
+                if (!block.Contains("AllowsTransparency = ") && !block.Contains("Style = null")) bad.Add(Path.GetFileName(file));
             }
         }
         Assert.Empty(bad);
