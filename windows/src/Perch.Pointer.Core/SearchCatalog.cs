@@ -142,6 +142,7 @@ public static class SearchCatalog
             Setting("hyper.tap", "Hyper key tapped on its own", "keyboard.badge.ellipsis", SearchDestination.Page("keyboard"), new[] { Shared, "Keyboard" }, W("escape", "tap", "caps lock escape", "hyper")),
             // Hide Desktop and Focus Dim
             Setting("desktop.hide", "Hide the desktop icons", "rectangle.dashed", desktop, dim, W("clean desktop", "wallpaper")),
+            Setting("desktop.restore", "Turn Hide Desktop and Focus Dim back on at start", "rectangle.dashed", desktop, dim, W("remember", "restart", "restore")),
             Setting("dim.toggle", "Focus Dim", "moon", desktop, dim, W("dim everything but the active window", "spotlight a window")),
             Setting("dim.strength", "Focus Dim: how dark", "moon", desktop, dim, W("strength", "dimming", "darkness")),
             Setting("dim.mode", "Focus Dim: what stays bright", "moon", desktop, dim, W("active window", "all windows")),

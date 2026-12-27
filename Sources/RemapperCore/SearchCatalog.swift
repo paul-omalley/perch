@@ -91,6 +91,7 @@ public enum SearchCatalog {
         setting("audio.show", "Show a device in the menu", "list.bullet", .page("audio"), [presenting, "Audio"], ["show in menu", "hide a device", "hide zoom", "virtual device", "output list", "input list", "audio.hiddenDevices"]),
         // Hide Desktop and Focus Dim
         setting("desktop.hide", "Hide the desktop icons", "rectangle.dashed", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["clean desktop", "wallpaper"]),
+        setting("desktop.restore", "Turn Hide Desktop and Focus Dim back on at start", "rectangle.dashed", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["remember", "restart", "restore"]),
         setting("dim.toggle", "Focus Dim", "moon", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["dim everything but the active window", "spotlight a window"]),
         setting("dim.strength", "Focus Dim: how dark", "moon", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["strength", "dimming", "darkness"]),
         setting("dim.mode", "Focus Dim: what stays bright", "moon", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["active window", "all windows"]),

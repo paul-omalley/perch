@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import ScreenCaptureKit
 import RemapperCore
 
@@ -36,6 +37,34 @@ final class DesktopService: ObservableObject {
             if old.dimMode != settings.dimMode { follower.reset(); follow() }
         }
     }
+
+    // MARK: Coming back after a restart
+
+    private var remembering: Set<AnyCancellable> = []
+
+    /// Turns on what was on when Perch last closed (if asked to), then keeps note of the switches. Called once, after the settings are applied.
+    func restoreSwitches() {
+        let defaults = UserDefaults.standard
+        if settings.restoreSwitches {
+            if defaults.bool(forKey: "switchHideDesktop") { hideDesktop() }
+            if defaults.bool(forKey: "switchFocusDim") { dimOnNow() }
+        }
+        // Looked at afterwards, so a Scene that is switching things on has finished saying it is active; and not while one is,
+        // because what was on before it is what to come back to.
+        Publishers.CombineLatest($desktopHidden, $dimOn)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, !SceneService.shared.status.active else { return }
+                    defaults.set(self.desktopHidden, forKey: "switchHideDesktop")
+                    defaults.set(self.dimOn, forKey: "switchFocusDim")
+                }
+            }
+            .store(in: &remembering)
+    }
+
+    /// Quitting turns things off; that must not be noted.
+    func stopRemembering() { remembering.removeAll() }
 
     // MARK: Hide Desktop
 

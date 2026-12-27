@@ -278,6 +278,8 @@ public sealed class DesktopSettings
     public RGBA DimColor { get; set; } = new(0, 0, 0);
     /// <summary>Fade the dimming in and out.</summary>
     public bool DimAnimates { get; set; } = true;
+    /// <summary>Turn Hide Desktop and Focus Dim back on at the next start, if they were on.</summary>
+    public bool RestoreSwitches { get; set; } = true;
     public int? HideDesktopKeyCode { get; set; }
     public List<string> HideDesktopModifiers { get; set; } = new();
     public int? DimKeyCode { get; set; }

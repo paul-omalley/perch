@@ -1,3 +1,4 @@
+using System.IO;
 using System.Diagnostics;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -247,6 +248,7 @@ internal sealed class PointerRuntime
         host.TriggerInterrupted += OnTriggerInterrupted;
         SystemEvents.DisplaySettingsChanged += OnDisplaysChanged;
         RefreshConfig();
+        Post(RestoreSwitches);
         Log.Info("Pointer feature started");
     }
 
@@ -261,6 +263,7 @@ internal sealed class PointerRuntime
         host.SystemResumed -= OnResumed;
         host.TriggerInterrupted -= OnTriggerInterrupted;
         SystemEvents.DisplaySettingsChanged -= OnDisplaysChanged;
+        desktop.Changed -= OnSwitchesChanged;      // before anything below turns them off
         scenes.Dispose();              // first: restoring an active scene needs every tool it touched still alive
         CancelEverything();
         host.RemovePointerFilter(filter);
@@ -336,6 +339,30 @@ internal sealed class PointerRuntime
 
     /// <summary>Woke from sleep, or the session came back: a release may have been lost while we were away, so end every mode.</summary>
     private void OnResumed() => Post(CancelEverything);
+
+    private string SwitchFile => Path.Combine(host.DataDir, "switches.json");
+
+    private void RestoreSwitches()
+    {
+        if (!started) return;
+        var was = SwitchMemory.Load(SwitchFile);
+        if (PointerConfig.Desktop(host.Config).RestoreSwitches)
+        {
+            if (was.HideDesktop) Safely("restore Hide Desktop", () => desktop.HideDesktop());
+            if (was.FocusDim) Safely("restore Focus Dim", () => desktop.DimOnNow());
+        }
+        desktop.Changed += OnSwitchesChanged;
+        RememberSwitches();
+    }
+
+    // Looked at afterwards, so a Scene that is switching things on has finished saying it is active.
+    private void OnSwitchesChanged() => Post(RememberSwitches);
+
+    private void RememberSwitches()
+    {
+        // While a Scene is on, what was on before it is what to come back to.
+        if (started && !scenes.IsActive) new SwitchMemory(desktop.DesktopHidden, desktop.DimOn).Save(SwitchFile);
+    }
 
     private void OnPausedChanged()
     {

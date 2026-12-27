@@ -153,6 +153,7 @@ struct DesktopPage: View {
                                        if on { PresentingPictures.perform("desktop.hide") { service.hideDesktop() } } else { PresentingPictures.perform("desktop.show") { service.showDesktop() } }
                                    }), anchor: "desktop.hide")
                 MaterialShortcutItem(title: "Shortcut", keyCode: binding(\.hideDesktopKeyCode), modifiers: binding(\.hideDesktopModifiers))
+                MaterialSwitchItem("Turn Hide Desktop and Focus Dim back on when Perch starts", isOn: binding(\.restoreSwitches), anchor: "desktop.restore")
             }
 
             MaterialSettingsSection("Focus Dim",
