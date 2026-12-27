@@ -59,3 +59,10 @@ No Mac is available, so none of this has been compiled or its Swift tests run:
 - Gaps: not in the automation API, `perch` or the cheat sheet.
 - Unverified: holding Ctrl/Alt/Shift/Win with a real button and wheel (including that Start and app menus do not open); the editor.
 - Mac not compiled: ModifierBindings.swift, Config, SyncItems, Engine.current, ButtonsPage.
+
+## 2.29.0: button chords
+
+- Done: `hold` on `modifierBindings` entries, both engines, editor.
+- Next: 2.30.0 per-mouse acceleration (test the trackpad effect first).
+- Gaps: starters are middle/back/forward only; a button Perch diverts from the device (Logitech, IST Pro driver) reports differently and may not start a chord.
+- Unverified: any chord with a real mouse. Mac not compiled.

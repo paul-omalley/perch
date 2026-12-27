@@ -27,6 +27,20 @@ public class ModifierBindingTests
     }
 
     [Fact]
+    public void AChordNeedsItsHeldButtonAndIsNotAModifierEntry()
+    {
+        var chord = new ModifierBinding { Trigger = Trigger.Button(4), Hold = Trigger.Button(3), Action = new ActionSpec { Kind = ActionKinds.System, SystemAction = "a" } };
+        var all = new[] { chord };
+        Assert.Contains(Trigger.Button(3), ModifierBindings.Starters(all, null, null));
+        Assert.Empty(ModifierBindings.MatchChords(all, null, null, Array.Empty<Trigger>()));
+        Assert.Single(ModifierBindings.MatchChords(all, null, null, new[] { Trigger.Button(3) }));
+        Assert.Empty(ModifierBindings.Match(all, null, null, new[] { "control" }));
+        var c = new AppConfig();
+        ModifierBindings.Write(c, all.ToList());
+        Assert.Equal(Trigger.Button(3), ModifierBindings.Read(c).Single().Hold);
+    }
+
+    [Fact]
     public void SurvivesASaveAndOverlaysThePlainBindings()
     {
         var c = new AppConfig();

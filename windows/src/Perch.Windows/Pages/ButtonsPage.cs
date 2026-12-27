@@ -280,37 +280,43 @@ internal sealed class ButtonsPage : PerchPage
         var scope = Scope;
         bool Here(ModifierBinding b) => b.Device == scope.Device && b.App == scope.App;
         var s = new StackPanel();
-        s.Children.Add(Ui.Text("With modifier keys", 16, FontWeights.SemiBold));
-        s.Children.Add(Ui.Text("A different action for a button or the wheel while Ctrl, Alt, Shift or Win is held.", 13, null, secondary: true).WithMargin(0, 2, 0, 8));
+        s.Children.Add(Ui.Text("With modifier keys or a held button", 16, FontWeights.SemiBold));
+        s.Children.Add(Ui.Text("A different action for a button or the wheel while Ctrl, Alt, Shift or Win is held, or while another button is held. A button used to start such a pair does its own action only when you let it go, as a single press: holding it for push-to-talk, a long press or dragging no longer works.", 13, null, secondary: true).WithMargin(0, 2, 0, 8));
         foreach (var b in ModifierBindings.Read(ctx.Host.Config).Where(Here))
         {
             var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
-            var remove = Ui.ButtonFor("Remove", () => EditModifiers(list => list.RemoveAll(x => Here(x) && x.Trigger == b.Trigger && x.Modifiers.SequenceEqual(b.Modifiers)) > 0));
+            var remove = Ui.ButtonFor("Remove", () => EditModifiers(list => list.RemoveAll(x => Here(x) && x.Trigger == b.Trigger && x.Modifiers.SequenceEqual(b.Modifiers) && x.Hold == b.Hold) > 0));
             DockPanel.SetDock(remove, Dock.Right);
             row.Children.Add(remove);
-            row.Children.Add(Ui.Text($"{string.Join(" + ", b.Modifiers.Select(KeyName))} + {ControlCatalog.Title(b.Trigger, scope.Device)}: {Summary(b.Action)}", 13, null));
+            row.Children.Add(Ui.Text($"{(b.Hold is { } h ? "Hold " + ControlCatalog.Title(h, scope.Device) : string.Join(" + ", b.Modifiers.Select(KeyName)))} + {ControlCatalog.Title(b.Trigger, scope.Device)}: {Summary(b.Action)}", 13, null));
             s.Children.Add(row);
         }
 
         var keys = ModifierBindings.Names.Select(n => new CheckBox { Content = KeyName(n), Tag = n, Margin = new Thickness(0, 0, 12, 0), MinWidth = 0 }).ToList();
         var control = new ComboBox { MinWidth = 160, Margin = new Thickness(0, 0, 12, 0), ItemsSource = ModifierControls.Select(t => ControlCatalog.Title(t, scope.Device)).ToList(), SelectedIndex = 0 };
+        var holds = ModifierControls.Where(t => t.Kind == Trigger.HidBit).ToArray();
+        var hold = new ComboBox { MinWidth = 150, Margin = new Thickness(0, 0, 12, 0), ItemsSource = new[] { "No held button" }.Concat(holds.Select(t => "Hold " + ControlCatalog.Title(t, scope.Device))).ToList(), SelectedIndex = 0 };
         var add = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
         foreach (var k in keys) add.Children.Add(k);
+        add.Children.Add(hold);
         add.Children.Add(control);
         add.Children.Add(Ui.ButtonFor("Add...", () =>
         {
             var mods = keys.Where(k => k.IsChecked == true).Select(k => (string)k.Tag).ToList();
-            if (mods.Count == 0 || control.SelectedIndex < 0) return;
+            if (control.SelectedIndex < 0) return;
             var trigger = ModifierControls[control.SelectedIndex];
-            var dlg = new ActionPickerWindow(string.Join(" + ", mods.Select(KeyName)) + " + " + ControlCatalog.Title(trigger, scope.Device), null,
+            Trigger? starter = hold.SelectedIndex > 0 ? holds[hold.SelectedIndex - 1] : null;
+            // Either keys or a held button, never both, and a button cannot be held for itself.
+            if ((mods.Count == 0) == (starter == null) || starter == trigger) return;
+            var dlg = new ActionPickerWindow((starter is { } s0 ? "Hold " + ControlCatalog.Title(s0, scope.Device) : string.Join(" + ", mods.Select(KeyName))) + " + " + ControlCatalog.Title(trigger, scope.Device), null,
                 nested: true, allowRing: false) {       // nested: no presses, gestures or macros, which run after the keys are back
                  Owner = Window.GetWindow(rightPane) };
             if (dlg.ShowDialog() != true || dlg.Result == null || dlg.Result.Kind == ActionKinds.Passthrough) return;
             var result = dlg.Result;
             EditModifiers(list =>
             {
-                list.RemoveAll(x => Here(x) && x.Trigger == trigger && x.Modifiers.ToHashSet().SetEquals(mods));
-                list.Add(new ModifierBinding { Trigger = trigger, Modifiers = mods, Action = result, Device = scope.Device, App = scope.App });
+                list.RemoveAll(x => Here(x) && x.Trigger == trigger && x.Modifiers.ToHashSet().SetEquals(mods) && x.Hold == starter);
+                list.Add(new ModifierBinding { Trigger = trigger, Modifiers = mods, Hold = starter, Action = result, Device = scope.Device, App = scope.App });
                 return true;
             });
         }));

@@ -23,6 +23,9 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
     private sealed class Held
     {
         public required ActionPlan Plan;
+        public ActionPlan? Deferred;
+        public bool Consumed;
+        public bool Modified;
         public TriggerEvent Source;
         public double StartedAt;
         public PressTracker? Press;
@@ -107,7 +110,7 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
     public void RunOnUi(Action action) => ui.BeginInvoke(action);
     public void NotifyStatusChanged() => StatusChanged?.Invoke();
 
-    public void Fire(TriggerEvent e) => Enqueue(() => Handle(e));
+    public void Fire(TriggerEvent e) => Post(e);
 
     public void RegisterActionHandler(IFeatureActionHandler handler) { lock (handlerGate) handlers[handler.Kind] = handler; }
     private Func<string?, bool>? hasHaptics;
@@ -274,6 +277,37 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
 
     private volatile bool usesModifiers;
 
+    /// <summary>The chord-starting buttons that are down. Written on the thread that reports the press, so the very next event sees it.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Trigger, byte> heldStarters = new();
+
+    private static ResolvedBindings WithChords(AppConfig c, ResolvedBindings resolved, string? device, string? app, Trigger[] down)
+    {
+        var all = ModifierBindings.Read(c);
+        var map = resolved.Pairs.ToDictionary(p => p.Key, p => p.Value);
+        // A starter with no action of its own still has to be taken over, so it replays its ordinary click when let go alone.
+        foreach (var s in ModifierBindings.Starters(all, device, app))
+            if (s.Kind == Trigger.HidBit && (!map.TryGetValue(s, out var own) || !ActionPlanner.IsRunnable(own.Action)))
+                map[s] = new ButtonBinding(s, new ActionSpec { Kind = ActionKinds.MouseClick, Button = s.Value });
+        return ModifierBindings.Overlay(new ResolvedBindings(map), ModifierBindings.MatchChords(all, device, app, down));
+    }
+
+    /// <summary>Queue the event with the chord buttons that were down when it happened: the worker may run it after they are let go.</summary>
+    private void Post(TriggerEvent e)
+    {
+        var down = heldStarters.Keys.OrderBy(t => t.Value).ToArray();
+        NoteStarter(e);
+        Enqueue(() => Handle(e, down));
+    }
+
+    private void NoteStarter(TriggerEvent e)
+    {
+        if (!e.Down) { heldStarters.TryRemove(e.Trigger, out _); return; }
+        if (!usesModifiers) return;
+        AppConfig c;
+        lock (configGate) c = config;
+        if (ModifierBindings.Starters(ModifierBindings.Read(c), e.Device, Profiled(c, foreground.Current)).Contains(e.Trigger)) heldStarters[e.Trigger] = 0;
+    }
+
     // Removing an app's profile retires its modifier entries too, and undoing the removal brings them back.
     private static string? Profiled(AppConfig c, string? app) => c.Profiles.Any(p => p.App == app) ? app : null;
 
@@ -295,17 +329,20 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
         return new PlannedBindings(c.Resolve(device, foreground.Current));
     }
 
-    public PlannedBindings Resolved(string? device)
+    public PlannedBindings Resolved(string? device) => ResolvedWith(device, heldStarters.Keys.OrderBy(t => t.Value).ToArray());
+
+    private PlannedBindings ResolvedWith(string? device, Trigger[] down)
     {
         var app = foreground.Current;
         var mods = usesModifiers ? InputSender.HeldModifierNames() : Array.Empty<string>();
-        var key = (device ?? "") + "|" + (app ?? "") + "|" + string.Join("+", mods);
+        var key = (device ?? "") + "|" + (app ?? "") + "|" + string.Join("+", mods) + "|" + string.Join("+", down.Select(t => t.Value));
         if (cache.TryGetValue(key, out var hit)) return hit;
         var gen = Volatile.Read(ref generation);
         AppConfig c;
         lock (configGate) c = config;
         var resolved = c.Resolve(device, app);
         if (mods.Count > 0) resolved = ModifierBindings.Overlay(resolved, ModifierBindings.Match(ModifierBindings.Read(c), device, Profiled(c, app), mods));
+        if (usesModifiers) resolved = WithChords(c, resolved, device, Profiled(c, app), down);
         var built = new PlannedBindings(resolved);
         if (gen == Volatile.Read(ref generation)) cache[key] = built;      // do not cache a result built from a config that has since changed
         return built;
@@ -344,7 +381,7 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
     // The hooks only ever see the middle and side buttons, wheel and tilt, so a bad binding cannot take left or right click.
     bool IHookHost.IsBound(string? device, Trigger trigger) => Resolved(device).IsBound(trigger);
 
-    void IHookHost.Fire(TriggerEvent e) => Enqueue(() => Handle(e));
+    void IHookHost.Fire(TriggerEvent e) => Post(e);
 
     // ---- ELECOM driver events (called on the reader thread)
 
@@ -352,7 +389,7 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
     {
         if (paused) return;
         var ev = new TriggerEvent(DeviceKinds.IstPro, Trigger.Button(e.Slot), e.Pressed, false);
-        Enqueue(() => Handle(ev));
+        Post(ev);
     }
 
     // ---- the worker thread
@@ -375,9 +412,9 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
 
     private double Now => clock.Elapsed.TotalSeconds;
 
-    private void Handle(TriggerEvent e)
+    private void Handle(TriggerEvent e, Trigger[] down)
     {
-        var planned = Resolved(e.Device).Get(e.Trigger);
+        var planned = ResolvedWith(e.Device, down).Get(e.Trigger);
 
         if (e.Down)
         {
@@ -388,6 +425,22 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
             }
             if (held.ContainsKey(e.Trigger)) return;                      // auto-repeat of a button that is already down
             Log.Info($"{DeviceKinds.Title(e.Device)}: {ControlCatalog.Title(e.Trigger, e.Device)} -> {Perch.Core.Catalog.ActionCatalog.Title(planned.Binding.Action)}  [{CurrentApp ?? "?"}]");
+            if (usesModifiers)
+            {
+                AppConfig c;
+                lock (configGate) c = config;
+                var all = ModifierBindings.Read(c);
+                var app = Profiled(c, foreground.Current);
+                var chords = ModifierBindings.MatchChords(all, e.Device, app, down).Where(m => m.Trigger == e.Trigger).ToList();
+                foreach (var chord in chords)
+                    if (held.TryGetValue(chord.Hold!, out var starter)) starter.Consumed = true;
+                // A button that completes a chord runs at once, even if it also starts another.
+                if (chords.Count == 0 && !e.Instant && ModifierBindings.Starters(all, e.Device, app).Contains(e.Trigger))
+                {
+                    held[e.Trigger] = new Held { Plan = new NothingPlan(), Deferred = planned.Plan, Modified = IsModified(e), Source = e, StartedAt = Now };
+                    return;
+                }
+            }
             // Feature actions (effects, ring and so on) send no keys, so the held modifiers are left alone for them.
             using (var lift = IsModified(e) && planned.Plan is not FeaturePlan ? InputSender.LiftModifiers() : null)
             {
@@ -482,6 +535,15 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
     {
         if (!held.Remove(trigger, out var h)) return;
         h.Timer?.Dispose();
+        if (h.Deferred != null)
+        {
+            // A chord starter let go on its own runs its action now, as a press and release.
+            if (h.Consumed) return;
+            using var lift = h.Modified && h.Deferred is not FeaturePlan ? InputSender.LiftModifiers() : null;
+            if (lift != null && h.Deferred is ChordPlan keys) InputSender.Tap(keys.Keys);
+            else { Begin(h.Source, h.Deferred); End(trigger); }
+            return;
+        }
         switch (h.Plan)
         {
             case FeaturePlan fp:
@@ -512,6 +574,7 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
             else if (h.Plan is FeaturePlan fp) { IFeatureActionHandler? fh; lock (handlerGate) handlers.TryGetValue(fp.Kind, out fh); fh?.Cancel(fp.Spec, h.Source); }
             held.Remove(trigger);
         }
+        heldStarters.Clear();
     }
 
     private void ReleaseStaleHolds()
@@ -524,6 +587,7 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
             h.Timer?.Dispose();
             if (h.Plan is ChordPlan c) InputSender.ChordUp(c.Keys);
             held.Remove(trigger);
+            heldStarters.TryRemove(trigger, out _);
         }
     }
 
