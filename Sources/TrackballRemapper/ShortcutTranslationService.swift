@@ -7,6 +7,7 @@ final class ShortcutTranslationService {
     static let shared = ShortcutTranslationService()
     static let enabledKey = "translateShortcuts"
     static let exclusionsKey = "translateShortcutsExclusions"
+    static let changesKey = "translateShortcutsChanges"
 
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
@@ -70,16 +71,17 @@ final class ShortcutTranslationService {
                 keyCode: key, control: flags.contains(.maskControl), shift: flags.contains(.maskShift),
                 command: flags.contains(.maskCommand), option: flags.contains(.maskAlternate),
                 app: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
-                exclusions: UserDefaults.standard.string(forKey: Self.exclusionsKey) ?? ShortcutTranslation.defaultExclusions)
+                exclusions: UserDefaults.standard.string(forKey: Self.exclusionsKey) ?? ShortcutTranslation.defaultExclusions,
+                changes: UserDefaults.standard.string(forKey: Self.changesKey) ?? "")
             held[key] = chord
         } else {
             chord = held.removeValue(forKey: key)
         }
         guard let chord else { return }
         var changed = flags
-        changed.remove(.maskControl)
-        if chord.command { changed.insert(.maskCommand) }
-        if chord.shift { changed.insert(.maskShift) } else { changed.remove(.maskShift) }
+        for (name, flag) in [("control", CGEventFlags.maskControl), ("command", .maskCommand), ("shift", .maskShift), ("option", .maskAlternate)] {
+            if chord.modifiers.contains(name) { changed.insert(flag) } else { changed.remove(flag) }
+        }
         event.flags = changed
         event.setIntegerValueField(.keyboardEventKeycode, value: Int64(chord.keyCode))
     }
@@ -90,10 +92,13 @@ struct ShortcutTranslationSection: View {
     @AppStorage(ShortcutTranslationService.enabledKey) private var enabled = false
     @AppStorage(ShortcutTranslationService.exclusionsKey) private var exclusions = ShortcutTranslation.defaultExclusions
 
+    @AppStorage(ShortcutTranslationService.changesKey) private var changes = ""
+
     var body: some View {
         MaterialSettingsSection("Windows-style shortcuts", footer: "Control with C, V, X, Z, A, S, F, N, O, P, T or W acts as Command, and Control+Y redoes. In a terminal, hold Shift too; Control+C still interrupts.") {
             MaterialSwitchItem("Use Windows-style shortcuts", isOn: $enabled)
             MaterialListBlock { MaterialTextField(text: $exclusions, label: "Apps to leave alone (bundle identifiers)") }
+            MaterialListBlock { MaterialTextField(text: $changes, label: "Your own keys", supporting: "For example r=cmd+r, shift+s=none. The left side is pressed with Control.") }
         }
     }
 }

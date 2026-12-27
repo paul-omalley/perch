@@ -211,12 +211,45 @@ internal sealed class GeneralPage : PerchPage
         var s = Engine.ShortcutTranslation.Settings;
         void Change(Func<Perch.Core.TranslationSettings, Perch.Core.TranslationSettings> edit) =>
             Engine.ShortcutTranslation.Settings = edit(Engine.ShortcutTranslation.Settings);
-        return Ui.Section("Mac-style shortcuts", "Command + C, V, X, Z, A, S, F, N, O, P, T and W act as Ctrl, Q closes the app, Tab switches apps and Space opens Search. In a terminal, copy and paste still work and Ctrl+C still interrupts. Windows + L still locks the PC, and apps run as administrator are not translated.",
+        return Ui.Section("Mac-style shortcuts", "Command + a key sends the Windows shortcut listed below. In a terminal, copy and paste still work and Ctrl+C still interrupts. Windows + L still locks the PC, and apps run as administrator are not translated.",
             Ui.ToggleRow("Use Mac-style shortcuts", null, s.Enabled, on => Change(x => x with { Enabled = on })),
             Ui.ComboRow("Command key", "Alt sits where Command does on a Mac keyboard.", new[] { false, true }, s.UseAlt ? 1 : 0,
                         alt => alt ? "Alt (left)" : "Windows key", alt => Change(x => x with { UseAlt = alt })),
             Ui.ToggleRow("Command + arrows move to the start or end", "Instead of snapping windows.", s.Arrows, on => Change(x => x with { Arrows = on })),
-            Ui.TextRow("Apps to leave alone", "Program names, separated by commas.", s.Exclude, v => Change(x => x with { Exclude = v })));
+            Ui.TextRow("Apps to leave alone", "Program names, separated by commas.", s.Exclude, v => Change(x => x with { Exclude = v })),
+            KeyList());
+    }
+
+    /// <summary>One row for each key, and a box to add another. Redrawn in place after a change.</summary>
+    private static FrameworkElement KeyList()
+    {
+        var list = new System.Windows.Controls.StackPanel();
+        void Set(string from, string? to)
+        {
+            Engine.ShortcutTranslation.Settings = Engine.ShortcutTranslation.Settings.WithChange(from, to);
+            Draw();
+        }
+        void Draw()
+        {
+            list.Children.Clear();
+            var changes = Engine.ShortcutTranslation.Settings.ChangeMap();
+            foreach (var from in Perch.Core.TranslationSettings.BuiltinKeys.Concat(changes.Keys).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var to = changes.TryGetValue(from, out var changed) ? changed : Perch.Core.TranslationSettings.Builtin(from);
+                var title = "Command + " + Perch.Core.Actions.ChordText.Describe(from);
+                list.Children.Add(Ui.Row(title, to == "none" ? "Left to Windows." : changes.ContainsKey(from) ? "Changed." : null, Ui.Horizontal(
+                    new ChordRecorder(to == "none" ? null : to, chord => Set(from, chord ?? "none")),
+                    Ui.ButtonFor("Default", () => Set(from, null), SymbolRegular.ArrowReset24))));
+            }
+            list.Children.Add(Ui.Row("Change another key", "Click, then press the key on its own, or with Shift.", new ChordRecorder(null, pressed =>
+            {
+                if (pressed == null || pressed.Contains("ctrl+") || pressed.Contains("alt+") || pressed.Contains("win+")) return;
+                // Starts as Ctrl with the same key, ready to be changed.
+                Set(pressed, "ctrl+" + pressed);
+            })));
+        }
+        Draw();
+        return list;
     }
 
     public override FrameworkElement Build(PageContext ctx)

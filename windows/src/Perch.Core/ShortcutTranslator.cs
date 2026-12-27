@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Perch.Core.Actions;
 
 namespace Perch.Core;
 
@@ -11,6 +12,39 @@ public sealed record TranslationSettings
     /// <summary>The arrows move to the start or end of the line or document, instead of snapping windows.</summary>
     public bool Arrows { get; init; }
     public string Exclude { get; init; } = "mstsc, msrdc, vmconnect, virtualboxvm, vmware-vmx, parsecd";
+
+    /// <summary>Keys the person has changed: "r=ctrl+r, shift+s=none". The left side is the key pressed with Command (and Shift).</summary>
+    public string Changes { get; init; } = "";
+
+    public IReadOnlyDictionary<string, string> ChangeMap()
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in Changes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (entry.Split('=', 2, StringSplitOptions.TrimEntries) is [{ Length: > 0 } from, { Length: > 0 } to]) map[from] = to;
+        return map;
+    }
+
+    /// <summary>Change what one key does. Null puts it back to the built-in behaviour; "none" leaves it to Windows.</summary>
+    public TranslationSettings WithChange(string from, string? to)
+    {
+        var map = new Dictionary<string, string>(ChangeMap(), StringComparer.OrdinalIgnoreCase);
+        if (to == null || to.Equals(Builtin(from), StringComparison.OrdinalIgnoreCase)) map.Remove(from); else map[from] = to;
+        return this with { Changes = string.Join(", ", map.Select(x => x.Key + "=" + x.Value)) };
+    }
+
+    /// <summary>The keys listed for changing even when untouched.</summary>
+    public static readonly string[] BuiltinKeys = { "c", "v", "x", "z", "shift+z", "a", "s", "f", "n", "o", "p", "t", "w", "q", "tab", "space" };
+
+    /// <summary>What a key does outside terminals when it has not been changed, or "none".</summary>
+    public static string Builtin(string from) => from.ToLowerInvariant() switch
+    {
+        "shift+z" => "ctrl+y",
+        "q" => "alt+f4",
+        "tab" => "alt+tab",
+        "space" => "win+s",
+        var f when f.Replace("shift+", "") is { Length: 1 } k && "cvxzasfnoptw".Contains(k[0]) => "ctrl+" + f,
+        _ => "none",
+    };
 
     public bool Excludes(string app) => Exclude.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Any(x => Bare(x).Equals(Bare(app), StringComparison.OrdinalIgnoreCase));
@@ -75,6 +109,23 @@ public sealed class ShortcutTranslator
         var shift = isDown(Shift);
         var terminal = Terminals.Contains(app);
         var repeat = swallowed.Contains(vk);
+
+        if (s.Changes.Length > 0 && VirtualKeys.NameFor(vk) is { } name
+            && s.ChangeMap().TryGetValue((shift ? "shift+" : "") + name, out var to))
+        {
+            if (to.Equals("none", StringComparison.OrdinalIgnoreCase)) return null;
+            if (VirtualKeys.ParseChord(to) is { } chord && !VirtualKeys.IsModifier(chord[^1]))
+            {
+                swallowed.Add(vk);
+                if (repeat && chord[^1] == F4) return Array.Empty<KeyStroke>();
+                // Shift is already down under the finger: leave it if the new shortcut wants it, lift it if not.
+                var modifiers = chord[..^1].Where(m => !(shift && m == LShift)).ToArray();
+                var sent = Lifted(source, modifiers, chord[^1]);
+                if (!shift || chord.Contains(LShift)) return sent;
+                var held = isDown(RShift) ? RShift : LShift;
+                return sent.Prepend(new KeyStroke(held, false)).Append(new KeyStroke(held, true)).ToArray();
+            }
+        }
 
         if (vk == Tab)
         {

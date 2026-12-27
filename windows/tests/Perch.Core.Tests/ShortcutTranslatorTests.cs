@@ -93,6 +93,27 @@ public class ShortcutTranslatorTests
     }
 
     [Fact]
+    public void A_changed_key_does_what_it_was_given()
+    {
+        var s = On.WithChange("r", "ctrl+shift+r").WithChange("c", "none").WithChange("shift+s", "ctrl+s");
+        var t = new ShortcutTranslator();
+        Assert.Equal("A2 A0 52 5B", Downs(Press(t, 'R', s, held: Win)));
+        Assert.Null(Press(t, 'C', s, held: Win));
+        var sent = Press(t, 'S', s, held: new[] { Win, Shift })!;      // Shift is lifted and put back
+        Assert.Equal(new KeyStroke(LShift, false), sent[0]);
+        Assert.Equal("A2 53 5B A0", Downs(sent));
+    }
+
+    [Fact]
+    public void A_change_back_to_the_built_in_behaviour_is_forgotten()
+    {
+        var s = On.WithChange("c", "ctrl+k");
+        Assert.Equal("c=ctrl+k", s.Changes);
+        Assert.Equal("", s.WithChange("c", "ctrl+c").Changes);
+        Assert.Equal("", s.WithChange("c", null).Changes);
+    }
+
+    [Fact]
     public void Settings_survive_a_round_trip_and_bad_files()
     {
         Assert.Equal(On with { Arrows = true }, TranslationSettings.Parse((On with { Arrows = true }).ToJson()));

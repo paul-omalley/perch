@@ -4,10 +4,9 @@ import Foundation
 public enum ShortcutTranslation {
     public struct Chord: Equatable {
         public let keyCode: Int
-        public let command: Bool
-        public let shift: Bool
-        public init(keyCode: Int, command: Bool, shift: Bool) {
-            self.keyCode = keyCode; self.command = command; self.shift = shift
+        public let modifiers: Set<String>          // "command", "shift", "option", "control"
+        public init(keyCode: Int, modifiers: Set<String>) {
+            self.keyCode = keyCode; self.modifiers = modifiers
         }
     }
 
@@ -26,14 +25,43 @@ public enum ShortcutTranslation {
         list.split(separator: ",").contains { $0.trimmingCharacters(in: .whitespaces).lowercased() == app.lowercased() }
     }
 
+    private static let modifierWords = ["cmd": "command", "command": "command", "ctrl": "control", "control": "control",
+                                        "opt": "option", "option": "option", "alt": "option", "shift": "shift"]
+
+    /// Keys the person has changed: "r=cmd+r, shift+s=none". The left side is the key pressed with Control (and Shift).
+    static func change(for keyCode: Int, shift: Bool, in changes: String) -> String? {
+        for entry in changes.lowercased().split(separator: ",") {
+            let sides = entry.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            guard sides.count == 2 else { continue }
+            let from = sides[0].replacingOccurrences(of: "shift+", with: "")
+            if sides[0].hasPrefix("shift+") == shift, WindowsShortcut.keys[from] == keyCode { return sides[1] }
+        }
+        return nil
+    }
+
+    static func chord(_ text: String) -> Chord? {
+        var modifiers: Set<String> = [], code: Int?
+        for part in text.split(separator: "+").map({ $0.trimmingCharacters(in: .whitespaces) }) {
+            if let m = modifierWords[part] { modifiers.insert(m) }
+            else if code == nil, let k = WindowsShortcut.keys[part] { code = k }
+            else { return nil }
+        }
+        return code.map { Chord(keyCode: $0, modifiers: modifiers) }
+    }
+
     /// The chord to send instead, or nil to leave the press alone.
     public static func translate(keyCode: Int, control: Bool, shift: Bool, command: Bool, option: Bool,
-                                 app: String?, exclusions: String) -> Chord? {
+                                 app: String?, exclusions: String, changes: String = "") -> Chord? {
         guard control, !command, !option, let app, !excludes(app, list: exclusions) else { return nil }
-        if terminals.contains(app.lowercased()) {
-            return shift && terminalLetters.contains(keyCode) ? Chord(keyCode: keyCode, command: true, shift: false) : nil
+        if let to = change(for: keyCode, shift: shift, in: changes) {
+            if to == "none" { return nil }
+            if let changed = chord(to) { return changed }
         }
-        if keyCode == 16, !shift { return Chord(keyCode: 6, command: true, shift: true) }   // Control+Y redoes: Command+Shift+Z
-        return letters.contains(keyCode) ? Chord(keyCode: keyCode, command: true, shift: shift) : nil
+        if terminals.contains(app.lowercased()) {
+            return shift && terminalLetters.contains(keyCode) ? Chord(keyCode: keyCode, modifiers: ["command"]) : nil
+        }
+        if keyCode == 16, !shift { return Chord(keyCode: 6, modifiers: ["command", "shift"]) }   // Control+Y redoes: Command+Shift+Z
+        guard letters.contains(keyCode) else { return nil }
+        return Chord(keyCode: keyCode, modifiers: shift ? ["command", "shift"] : ["command"])
     }
 }
