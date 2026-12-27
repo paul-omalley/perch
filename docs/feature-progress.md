@@ -27,6 +27,7 @@ No Mac is available, so none of this has been compiled or its Swift tests run:
 
 ## Unverified by hand
 
+* 2.21.0 lens: checked in a Google Meet call on Windows. The viewer saw it follow the pointer, the hidden teleprompter stayed out of it, and it faded out (a little steppy in Meet). Run from a test harness, not the installed app. Not tried: Teams or Zoom, two monitors, other lens shapes, the ring lens.
 * Live draw (`docs/live-draw.md`, Not yet tried by hand).
 * D and earlier: see each feature's own doc.
 
