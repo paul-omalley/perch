@@ -1,3 +1,4 @@
+import UserNotifications
 import AppKit
 import Charts
 import RemapperCore
@@ -119,6 +120,7 @@ struct HealthContent: View {
     let actions: HealthActions
     @State private var batteryDays = 7
     @State private var heatDays = 30
+    @AppStorage(HealthService.lowBatteryKey) private var lowBatteryNotices = false
     @Environment(\.material) private var material      // chart marks take a concrete Color
     @PerchTypeface private var interfaceFont
 
@@ -133,6 +135,11 @@ struct HealthContent: View {
             .padding(.horizontal, MaterialListMetrics.leadingSpace)
             .accessibilityElement(children: .combine)
             batterySection
+            Toggle("Tell me when a battery is low (at 20% and 10%)", isOn: $lowBatteryNotices)
+                .padding(.horizontal, MaterialListMetrics.leadingSpace)
+                .onChange(of: lowBatteryNotices) {
+                    if lowBatteryNotices { UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { _, _ in } }
+                }
             if model.isKeyboard { keySection } else { pollingSection }
         }
     }

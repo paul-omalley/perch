@@ -1,3 +1,4 @@
+import UserNotifications
 import Carbon.HIToolbox
 import Combine
 import Foundation
@@ -50,7 +51,23 @@ final class HealthService: ObservableObject {
     // MARK: Battery
 
     func logBattery(_ kind: DeviceKind, _ percent: Int, charging: Bool) {
+        noteLowBattery(kind, percent, charging: charging)
         if batteryStore.record(BatterySample(date: Date(), percent: percent, charging: charging), deviceID: kind.rawValue) { revision += 1 }
+    }
+
+    static let lowBatteryKey = "lowBatteryNotices"
+
+    private func noteLowBattery(_ kind: DeviceKind, _ percent: Int, charging: Bool) {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: Self.lowBatteryKey) else { return }
+        let key = "lowBatteryWarned.\(kind.rawValue)"
+        let next = LowBatteryAlerts.next(warned: defaults.integer(forKey: key), percent: percent, charging: charging)
+        defaults.set(next.warned, forKey: key)
+        guard next.notify else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Low battery"
+        content.body = "\(kind.title) is at \(percent)%."
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: key, content: content, trigger: nil))
     }
 
     func batterySamples(for kind: DeviceKind) -> [BatterySample] { _ = revision; return batteryStore.samples(deviceID: kind.rawValue) }

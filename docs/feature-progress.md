@@ -66,3 +66,10 @@ No Mac is available, so none of this has been compiled or its Swift tests run:
 - Next: 2.30.0 per-mouse acceleration (test the trackpad effect first).
 - Gaps: starters are middle/back/forward only; a button Perch diverts from the device (Logitech, IST Pro driver) reports differently and may not start a chord.
 - Unverified: any chord with a real mouse. Mac not compiled.
+
+## 2.30.0: low-battery notices
+
+- Done: opt-in notice at 20% and 10%, both platforms.
+- Next: 2.31.0 Windows to Mac shortcut translation; 2.32.0 Mac catch-up is held until a Mac is available; then K.
+- Deferred: per-mouse acceleration (made no noticeable difference on this PC and there is no trackpad to protect; revisit on a Mac).
+- Unverified: a real notification. Mac not compiled.
