@@ -30,6 +30,7 @@ final class Engine {
     var isActive: Bool { mode == .run && enabled }
     /// Shown briefly in the menu bar (effect name, warnings).
     var onFlash: ((String) -> Void)?
+    var onToggleRatchet: (() -> Void)?
 
     private(set) var config: AppConfig {
         didSet { resolvedCache.removeAll(); refreshEffective() }
@@ -271,6 +272,7 @@ final class Engine {
             }
         case .system:
             switch action.systemAction {
+            case "toggleRatchet": if down { DispatchQueue.main.async { [weak self] in self?.onToggleRatchet?() } }
             case "ringLens": DispatchQueue.main.async { down ? CursorRingService.shared.lensDown(from: trigger) : CursorRingService.shared.lensUp(from: trigger) }
             case "ringLensToggle": if down { DispatchQueue.main.async { CursorRingService.shared.lensToggle() } }
             case "cheatSheet":

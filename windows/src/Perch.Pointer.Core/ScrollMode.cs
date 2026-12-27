@@ -75,6 +75,8 @@ public sealed class ScrollModeController
     private readonly MotionMerger merger = new();
     private ScrollSettings settings = new();
     private double lastActivity;
+    /// <summary>A ball this long at rest may start off in a new direction (a toggled scroll mode has no release to do it).</summary>
+    public const double AxisRestSeconds = 0.6;
 
     public bool Active { get; private set; }
     /// <summary>True when it was switched on by a held button (so a lost release matters sooner).</summary>
@@ -99,7 +101,11 @@ public sealed class ScrollModeController
     {
         if (!Active) return default;
         var d = merger.Drain(t);
-        if (d.Dx != 0 || d.Dy != 0) lastActivity = t;
+        if (d.Dx != 0 || d.Dy != 0)
+        {
+            if (!Held && t - lastActivity > AxisRestSeconds) converter.Unlock();
+            lastActivity = t;
+        }
         var o = converter.Convert(d.Dx, d.Dy, settings);
         return new WheelUnits(o.Horizontal * UnitsPerPixel, o.Vertical * UnitsPerPixel);
     }

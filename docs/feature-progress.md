@@ -20,13 +20,14 @@ Read this first in a new session. One feature at a time, each with its own minor
 ## Next
 
 * Possibly: a full-screen cursor-following zoom with the same control, if still wanted. The spotlight and cursor ring are also hidden from shares; ask whether to change that.
-* Then I input extras, J quality of life, K Stream Deck and Raycast, L `perch mcp`. Versions follow on from 2.27.0.
+* Then I input extras, J quality of life, K Stream Deck and Raycast, L `perch mcp`. Versions follow on from 2.28.0. I is split: 2.27.0 axis lock and ratchet toggle (done), 2.28.0 modifier and chord triggers, 2.29.0 per-mouse acceleration.
 
 ## Not built on a Mac
 
 No Mac is available, so none of this has been compiled or its Swift tests run:
 
 * All Mac changes from 2.18.1 to 2.19.1 (2.16.0 to 2.18.0 were probably never tested there either).
+* 2.27.0: `ScrollConverter` axis lock, `toggleRatchet` in the catalogue, `Engine` and `AppDelegate`, `AxisLockTests.swift`.
 * 2.26.0: `restoreSwitches` in `DesktopSettings`, `DesktopService`, `AppDelegate` and the Hide Desktop page.
 * 2.25.0: `RemapperCore/Audio/MicHold.swift`, `holdMute` in `AudioController`, `TrackballRemapper/Audio/MicService.swift`, hot keys, engine and Audio page wiring, `MicHoldTests.swift`.
 * 2.24.0: `RemapperCore/UpdateCheck.swift`, `TrackballRemapper/Updates.swift`, its menu item and settings section, `UpdateCheckTests.swift`.
@@ -36,6 +37,7 @@ No Mac is available, so none of this has been compiled or its Swift tests run:
 
 ## Unverified by hand
 
+* 2.27.0: the axis lock with a real ball, and the ratchet toggle on a real MX Master.
 * 2.26.0: Hide Desktop and Focus Dim coming back after a restart, and the option to stop that.
 * 2.25.0: push-to-talk and push-to-mute on a real microphone, the pill, the shortcuts and the lost-release paths.
 * 2.24.0: downloading and installing an update (no release has update files yet).

@@ -1,3 +1,4 @@
+using Perch.Platform.Ui;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -101,6 +102,8 @@ internal sealed class LogitechService
         started = true;
         LogitechRegistration.RegisterKinds();
         host.RegisterActionHandler(new HapticActionHandler(this));
+        host.RegisterActionHandler(new RatchetActionHandler(this));
+        ActionPlanner.RegisterSystemAction("toggleRatchet", a => new FeaturePlan("logitech", "ratchet", a));
         host.RegisterHaptics(HasHaptics, (kind, waveform) => PlayHaptic(waveform, kind));
         host.RegisterEasySwitch(EasySwitchDevices, SwitchEasySwitchHostAsync);
         lastSettings = DeviceSettingsStore.ReadRaw(host.Config);       // what is stored at start-up is not "a change"
@@ -870,6 +873,35 @@ internal sealed class LogitechService
             sb.Append(text ?? "  (did not answer)\n");
         }
         return sb.ToString();
+    }
+
+    // ------------------------------------------------------------------ ratchet and free spin
+
+    /// <summary>Flip the wheel between ratchet and free spin on every connected mouse that can (the one the button is on, if it can).
+    /// Saved as the device's wheel mode, the same as choosing it on the settings page.</summary>
+    public void ToggleRatchet(string? sourceKind = null)
+    {
+        List<string> kinds;
+        lock (gate) kinds = devices.Values.Where(d => d.Dev.S.Ready && d.Dev.S.Kind != null && d.Dev.S.Status.HasSmartShift).Select(d => d.Dev.S.Kind!).Distinct().ToList();
+        if (sourceKind != null && kinds.Contains(sourceKind)) kinds = new List<string> { sourceKind };
+        if (kinds.Count == 0) { ToastCenter.Show("No connected mouse has a ratchet to switch"); return; }
+        foreach (var kind in kinds)
+        {
+            var now = DeviceSettingsStore.For(host.Config, kind)?.WheelModeValue ?? StatusFor(kind)?.WheelMode ?? WheelStyle.Ratchet;
+            var next = now == WheelStyle.FreeSpin ? WheelStyle.Ratchet : WheelStyle.FreeSpin;
+            ChangeSettings(kind, d => d.WheelModeValue = next);
+            ToastCenter.Show(next == WheelStyle.FreeSpin ? "Scroll wheel: free spin" : "Scroll wheel: ratchet");
+        }
+    }
+
+    private sealed class RatchetActionHandler : IFeatureActionHandler
+    {
+        private readonly LogitechService service;
+        public RatchetActionHandler(LogitechService service) { this.service = service; }
+        public string Kind => "ratchet";
+        public void Down(ActionSpec action, TriggerEvent source) =>
+            System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => service.ToggleRatchet(source.Device));
+        public void Up(ActionSpec action, TriggerEvent source) { }
     }
 
     // ------------------------------------------------------------------ the haptic action

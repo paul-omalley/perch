@@ -107,6 +107,7 @@ public static class WindowsTable
         ["privacyCurtain"] = No("Cover boxes are provided by the Pointer feature"),
         ["pushToTalk"] = No("Push-to-talk is provided by the Pointer feature"),
         ["pushToMute"] = No("Push-to-mute is provided by the Pointer feature"),
+        ["toggleRatchet"] = No("The ratchet toggle is provided by the Logitech feature"),
         ["liveDraw"] = No("Zoom and Draw is provided by the Pointer feature"),
         ["liveDrawThrough"] = No("Zoom and Draw is provided by the Pointer feature"),
         ["breakTimer"] = No("The break timer is provided by the Pointer feature"),
