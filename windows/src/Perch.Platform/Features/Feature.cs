@@ -165,6 +165,8 @@ public interface IPerchHost
 
     /// <summary>The bindings in force for a device in the current app, planned for Windows.</summary>
     PlannedBindings Resolved(string? device);
+    /// <summary>The bindings with no modifier keys taken into account: what a device is programmed from.</summary>
+    PlannedBindings PlainResolved(string? device) => Resolved(device);
 
     /// <summary>Report a button, wheel notch or other trigger from a device the feature reads itself (a Logitech control, say).</summary>
     void Fire(TriggerEvent e);

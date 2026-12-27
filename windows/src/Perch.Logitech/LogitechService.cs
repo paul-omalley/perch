@@ -371,7 +371,7 @@ internal sealed class LogitechService
         if (stopping || host.IsPaused) wanted = new DivertWanted(new Dictionary<int, bool>(), false);       // paused: hand everything back
         else
         {
-            var planned = host.Resolved(kind);
+            var planned = host.PlainResolved(kind);
             wanted = Diverts.Wanted(s, cid => planned.IsBound(new Trigger(Trigger.Control, cid)));
         }
         var invertThumb = DeviceSettingsStore.For(host.Config, kind)?.InvertThumbWheel;

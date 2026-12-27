@@ -35,26 +35,53 @@ public static class InputSender
 
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vk);
 
+    // While Perch has the keys lifted the system reads them as up, so what the person is physically holding is remembered here.
+    private static volatile HashSet<ushort>? lifted;
+
+    /// <summary>The keyboard hook saw a real key come up: a lifted modifier let go of must not be pressed again.</summary>
+    public static void NotePhysicalKeyUp(ushort vk)
+    {
+        var l = lifted;
+        if (l != null) lock (l) l.Remove(vk);
+    }
+
+    private static bool IsHeld(ushort vk)
+    {
+        var l = lifted;
+        if (l != null) lock (l) if (l.Contains(vk)) return true;
+        return IsDown(vk);
+    }
+
     /// <summary>The modifiers held right now, by the names <c>modifierBindings</c> uses.</summary>
-    public static IReadOnlyList<string> HeldModifierNames() => ModifierKeys.Where(m => IsDown(m.Vk)).Select(m => m.Name).Distinct().ToList();
+    public static IReadOnlyList<string> HeldModifierNames() => ModifierKeys.Where(m => IsHeld(m.Vk)).Select(m => m.Name).Distinct().ToList();
 
     /// <summary>
-    /// Release the held modifiers until disposed, so an action is not sent with them. The unassigned key tapped first stops the
-    /// later release of Alt or the Windows key from opening a menu or Start.
+    /// Release the held modifiers until disposed, so an action is not sent with them. An unassigned key tapped before the release
+    /// and again after the press stops Alt or the Windows key from opening a menu or Start. Null if one is already in force.
     /// </summary>
-    public static IDisposable LiftModifiers()
+    public static IDisposable? LiftModifiers()
     {
+        if (lifted != null) return null;
         var held = ModifierKeys.Where(m => IsDown(m.Vk)).Select(m => m.Vk).ToList();
+        lifted = new HashSet<ushort>(held);
         Tap(new ushort[] { 0xE8 });
         ChordUp(held);
-        return new Restore(held);
+        return new Restore();
     }
 
     private sealed class Restore : IDisposable
     {
-        private readonly IReadOnlyList<ushort> keys;
-        public Restore(IReadOnlyList<ushort> keys) { this.keys = keys; }
-        public void Dispose() => ChordDown(keys);
+        public void Dispose()
+        {
+            var l = lifted;
+            if (l == null) return;
+            lock (l)
+            {
+                ChordDown(l.ToList());
+                Tap(new ushort[] { 0xE8 });
+                lifted = null;
+            }
+        }
     }
 
     /// <summary>Press the keys in order and leave them down.</summary>

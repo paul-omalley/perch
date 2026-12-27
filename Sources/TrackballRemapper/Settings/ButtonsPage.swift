@@ -139,7 +139,7 @@ private struct ModifierBindingsSection: View {
                 Picker("Control", selection: $trigger) {
                     ForEach(usable, id: \.trigger) { Text($0.name).tag($0.trigger) }
                 }
-                ActionPicker(row: $row, defaultID: ActionCatalog.none, hidden: [ActionCatalog.ring], isTrackball: store.scope.device?.isTrackball ?? true)
+                ActionPicker(row: $row, defaultID: ActionCatalog.none, nested: true, hidden: [ActionCatalog.ring], isTrackball: store.scope.device?.isTrackball ?? true)
                 if ParameterEditor.hasContent(row.actionID) {
                     ParameterEditor(row: $row, globalSlowPercent: store.config.pointerSpeed.factor * 100, macros: store.config.macroList, material: true)
                 }

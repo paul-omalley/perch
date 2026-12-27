@@ -303,7 +303,8 @@ internal sealed class ButtonsPage : PerchPage
             if (mods.Count == 0 || control.SelectedIndex < 0) return;
             var trigger = ModifierControls[control.SelectedIndex];
             var dlg = new ActionPickerWindow(string.Join(" + ", mods.Select(KeyName)) + " + " + ControlCatalog.Title(trigger, scope.Device), null,
-                Perch.Macros.MacroCatalog.List(ctx.Host), allowRing: false) { Owner = Window.GetWindow(rightPane) };
+                nested: true, allowRing: false) {       // nested: no presses, gestures or macros, which run after the keys are back
+                 Owner = Window.GetWindow(rightPane) };
             if (dlg.ShowDialog() != true || dlg.Result == null || dlg.Result.Kind == ActionKinds.Passthrough) return;
             var result = dlg.Result;
             EditModifiers(list =>

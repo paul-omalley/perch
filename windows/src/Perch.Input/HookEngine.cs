@@ -382,6 +382,7 @@ public sealed class HookEngine : IDisposable
             var vk = (ushort)s.VkCode;
             var msgCode = wParam.ToInt32();
             var keyDown = msgCode is Win32.WM_KEYDOWN or Win32.WM_SYSKEYDOWN;
+            if (!keyDown && s.ExtraInfo != Win32.PerchMagic && (s.Flags & (Win32.LLKHF_INJECTED | Win32.LLKHF_LOWER_IL_INJECTED)) == 0) InputSender.NotePhysicalKeyUp(vk);
             var hh = hyperHook;
             if (hh != null && s.ExtraInfo != Win32.PerchMagic && (s.Flags & (Win32.LLKHF_INJECTED | Win32.LLKHF_LOWER_IL_INJECTED)) == 0)
             {

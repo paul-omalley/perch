@@ -1,4 +1,4 @@
-PERCH FOR WINDOWS 2.28.0  (axis lock, ratchet toggle)
+PERCH FOR WINDOWS 2.28.0  (modifier + button or wheel)
 ============================================
 
 What it is

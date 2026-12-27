@@ -37,7 +37,7 @@ public static class ModifierBindings
         if (held.Count == 0) return Array.Empty<ModifierBinding>();
         return all
             .Where(b => b.Action != null && b.Modifiers is { Count: > 0 } && b.Modifiers.Distinct().Count() == held.Count && b.Modifiers.All(held.Contains))
-            .Where(b => (b.Device == null || b.Device == device) && (b.App == null || b.App == app))
+            .Where(b => (b.Device == null || b.Device == device) && (b.App == null || b.App == app))          
             .GroupBy(b => b.Trigger)
             .Select(g => g.OrderByDescending(b => (b.App != null ? 2 : 0) + (b.Device != null ? 1 : 0)).First());
     }

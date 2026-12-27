@@ -28,6 +28,9 @@ enum ActionRunner {
         return result
     }
 
+    /// Set while an action chosen by modifier keys is posted, so those keys do not join it.
+    nonisolated(unsafe) static var ignoreHeldModifiers = false
+
     /// Press goes down on button down and up on button up, so a held button holds
     /// the shortcut.
     static func postKey(keyCode: Int, modifiers: [String]?, down: Bool) {
@@ -72,6 +75,7 @@ extension ActionRunner {
                               mouseCursorPosition: location, mouseButton: cgButton) else { return }
         e.setIntegerValueField(.mouseEventButtonNumber, value: Int64(button))
         e.setIntegerValueField(.mouseEventClickState, value: Int64(clickState))
+        if ignoreHeldModifiers { e.flags = [] }
         e.setIntegerValueField(.eventSourceUserData, value: sourceTag)
         e.post(tap: .cghidEventTap)
     }
@@ -134,6 +138,7 @@ extension ActionRunner {
             for down in [true, false] {
                 guard let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down) else { continue }
                 e.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+                if ignoreHeldModifiers { e.flags = [] }
                 e.setIntegerValueField(.eventSourceUserData, value: sourceTag)
                 e.post(tap: .cghidEventTap)
             }
@@ -144,6 +149,7 @@ extension ActionRunner {
     static func postScrollLines(x: Int, y: Int) {
         guard let e = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2,
                               wheel1: Int32(clamping: y), wheel2: Int32(clamping: -x), wheel3: 0) else { return }
+        if ignoreHeldModifiers { e.flags = [] }
         e.setIntegerValueField(.eventSourceUserData, value: sourceTag)
         e.post(tap: .cghidEventTap)
     }
@@ -161,6 +167,7 @@ extension ActionRunner {
         guard let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2,
                               wheel1: vertical, wheel2: horizontal, wheel3: 0) else { return }
         e.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        if ignoreHeldModifiers { e.flags = [] }
         e.setIntegerValueField(.eventSourceUserData, value: sourceTag)
         e.post(tap: .cghidEventTap)
     }

@@ -70,12 +70,13 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
         config = LoadConfig();
         attributor = TryCreateAttributor();
         hooks = new HookEngine(this);
-        elecom = new ElecomEngine(() => Resolved(DeviceKinds.IstPro).Raw);
+        elecom = new ElecomEngine(() => PlainResolved(DeviceKinds.IstPro).Raw);
         elecom.ButtonEvent += OnElecomButton;
         elecom.StatusChanged += () => StatusChanged?.Invoke();
         elecom.LinkLost += () => Enqueue(CancelAllHeld);
         foreground.Changed += app => { InvalidateCache(); elecom.Reapply(); StatusChanged?.Invoke(); AppChanged?.Invoke(app); };
         if (attributor != null) attributor.RawMove += (kind, dx, dy) => RawMouseMove?.Invoke(kind, dx, dy);
+        usesModifiers = ModifierBindings.Read(config).Count > 0;
         worker = new Thread(WorkLoop) { IsBackground = true, Name = "Perch actions" };
         holdWatchdog = new System.Threading.Timer(_ => Enqueue(ReleaseStaleHolds), null, 5000, 5000);
     }
@@ -273,6 +274,9 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
 
     private volatile bool usesModifiers;
 
+    // Removing an app's profile retires its modifier entries too, and undoing the removal brings them back.
+    private static string? Profiled(AppConfig c, string? app) => c.Profiles.Any(p => p.App == app) ? app : null;
+
     /// <summary>Whether this press runs an entry that needs modifiers, which must then be lifted so they do not join what is sent.</summary>
     private bool IsModified(TriggerEvent e)
     {
@@ -281,7 +285,14 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
         if (mods.Count == 0) return false;
         AppConfig c;
         lock (configGate) c = config;
-        return ModifierBindings.Match(ModifierBindings.Read(c), e.Device, foreground.Current, mods).Any(m => m.Trigger == e.Trigger);
+        return ModifierBindings.Match(ModifierBindings.Read(c), e.Device, Profiled(c, foreground.Current), mods).Any(m => m.Trigger == e.Trigger);
+    }
+
+    public PlannedBindings PlainResolved(string? device)
+    {
+        AppConfig c;
+        lock (configGate) c = config;
+        return new PlannedBindings(c.Resolve(device, foreground.Current));
     }
 
     public PlannedBindings Resolved(string? device)
@@ -294,7 +305,7 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
         AppConfig c;
         lock (configGate) c = config;
         var resolved = c.Resolve(device, app);
-        if (mods.Count > 0) resolved = ModifierBindings.Overlay(resolved, ModifierBindings.Match(ModifierBindings.Read(c), device, app, mods));
+        if (mods.Count > 0) resolved = ModifierBindings.Overlay(resolved, ModifierBindings.Match(ModifierBindings.Read(c), device, Profiled(c, app), mods));
         var built = new PlannedBindings(resolved);
         if (gen == Volatile.Read(ref generation)) cache[key] = built;      // do not cache a result built from a config that has since changed
         return built;
@@ -378,9 +389,11 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
             if (held.ContainsKey(e.Trigger)) return;                      // auto-repeat of a button that is already down
             Log.Info($"{DeviceKinds.Title(e.Device)}: {ControlCatalog.Title(e.Trigger, e.Device)} -> {Perch.Core.Catalog.ActionCatalog.Title(planned.Binding.Action)}  [{CurrentApp ?? "?"}]");
             // Feature actions (effects, ring and so on) send no keys, so the held modifiers are left alone for them.
-            using (IsModified(e) && planned.Plan is not FeaturePlan ? InputSender.LiftModifiers() : null)
+            using (var lift = IsModified(e) && planned.Plan is not FeaturePlan ? InputSender.LiftModifiers() : null)
             {
-                Begin(e, planned.Plan);
+                // A modified shortcut is tapped rather than held: letting it go later would release a modifier still being held.
+                if (lift != null && planned.Plan is ChordPlan chord) { InputSender.Tap(chord.Keys); held[e.Trigger] = new Held { Plan = new NothingPlan(), Source = e, StartedAt = Now }; }
+                else Begin(e, planned.Plan);
                 if (e.Instant) End(e.Trigger);                            // a wheel notch is a press and release in one
             }
         }

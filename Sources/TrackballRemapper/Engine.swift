@@ -239,7 +239,13 @@ final class Engine {
             binding = b
         }
         Log.info("button \(trigger.kind) \(trigger.value) \(down ? "down" : "up") -> \(binding.action.kind.rawValue)")
+        // An action from a modifier entry is not sent with the keys that chose it.
+        if down, config.modifierBindings?.contains(where: { $0.trigger == trigger && $0.action == binding.action }) == true,
+           config.resolved(device: activeDevice, app: frontmostApp).binding(for: trigger)?.action != binding.action {
+            ActionRunner.ignoreHeldModifiers = true
+        }
         perform(binding.action, trigger: trigger, down: down)
+        ActionRunner.ignoreHeldModifiers = false
     }
 
     /// A Logitech control that has been taken over (diverted) but has no binding in the
