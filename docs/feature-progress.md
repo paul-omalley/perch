@@ -11,11 +11,12 @@ Read this first in a new session. One feature at a time, each with its own minor
 | C Desk KVM | 2.18.0 | |
 | D Hold-to-peek cheat sheet | 2.19.0 | fixes in 2.19.1 |
 | E part 1: live annotation | 2.20.0 | `docs/live-draw.md` |
+| E part 2: live zoom that shows in shares | 2.21.0 | Windows: the magnifier lens drawn by the Magnification control (`Overlay/ShareableLens.cs`). Full-screen transform does **not** show in shares. |
 
 ## Next
 
-* E part 2: live cursor-following zoom you can click and type in, 2.21.0. Windows: Magnification API (`MagSetFullscreenTransform`); check early that it shows in a Teams or Zoom share. Mac: live screen capture in a click-through window, written even though it cannot be compiled here.
-* F redaction and privacy curtain, G Teleprompter v2, H push-to-talk and push-to-mute, I input extras, J quality of life, K Stream Deck and Raycast, L `perch mcp`, M opt-in update check. Versions follow on from 2.21.0.
+* Possibly: a full-screen cursor-following zoom with the same control, if still wanted. The spotlight and cursor ring are also hidden from shares; ask whether to change that.
+* F redaction and privacy curtain, G Teleprompter v2, H push-to-talk and push-to-mute, I input extras, J quality of life, K Stream Deck and Raycast, L `perch mcp`, M opt-in update check. Versions follow on from 2.22.0.
 
 ## Not built on a Mac
 
@@ -26,6 +27,7 @@ No Mac is available, so none of this has been compiled or its Swift tests run:
 
 ## Unverified by hand
 
+* 2.21.0 lens: checked in a Google Meet call on Windows. The viewer saw it follow the pointer, the hidden teleprompter stayed out of it, and it faded out (a little steppy in Meet). Run from a test harness, not the installed app. Not tried: Teams or Zoom, two monitors, other lens shapes, the ring lens.
 * Live draw (`docs/live-draw.md`, Not yet tried by hand).
 * D and earlier: see each feature's own doc.
 

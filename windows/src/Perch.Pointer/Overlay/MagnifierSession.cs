@@ -16,9 +16,10 @@ namespace Perch.Pointer.Overlay;
 /// with a two band rim (your colour inside, black outside). Per monitor, like the Mac's, so a lens that straddles two monitors
 /// is drawn on both. Two ways to fill it, as on the Mac:
 ///  - snapshot (live off): the whole desktop is copied once, before the lens appears, and the lens moves over that frozen picture;
-///  - live: only the patch of screen under the lens (plus a margin the pointer can move through) is copied, up to the chosen frame
-///    rate, so the lens updates as the page changes. This needs the overlay windows to be left out of screen capture (so the lens
-///    never films itself); if Windows will not do that it falls back to the snapshot.
+///  - live: <see cref="ShareableLens"/> draws the screen under the pointer as it changes, and the windows here draw only the rim.
+///    If Windows cannot make one, the patch under the lens is copied instead, which needs the windows here to be left out of screen
+///    capture (so the lens never films itself) and so keeps the lens out of screen shares; failing that too, it is a snapshot.
+/// Only that copying fallback is hidden from screen shares.
 /// The lens follows the pointer on every rendered frame, whatever the capture rate.
 /// </summary>
 internal sealed class MagnifierSession : OverlaySession
@@ -37,6 +38,7 @@ internal sealed class MagnifierSession : OverlaySession
 
     private readonly List<Lens> lenses = new();
     private readonly ScreenGrabber grabber = new();
+    private readonly ShareableLens? shareable;
     private readonly double diameterPercent;
     private double magnification;
     private readonly LensShape shape;
@@ -49,7 +51,7 @@ internal sealed class MagnifierSession : OverlaySession
     private double lastGrab = double.NegativeInfinity;
     private bool subscribed;
     private Func<PointD>? followPointer;
-    private PointD position;
+    private PointD position, drawnAt;
 
     /// <summary>Set up the lens, copy the screen (before any window is shown, so the copy is clean), and report whether it can run.</summary>
     public MagnifierSession(EffectSettings settings, PointD start, IReadOnlyList<MonitorInfo> monitors, Func<PointD>? followPointer)
@@ -63,9 +65,12 @@ internal sealed class MagnifierSession : OverlaySession
         position = start;
         var rim = settings.MagnifierColor;
         var rimBrush = new SolidColorBrush(Color.FromRgb((byte)Math.Round(Math.Clamp(rim.R, 0, 1) * 255), (byte)Math.Round(Math.Clamp(rim.G, 0, 1) * 255), (byte)Math.Round(Math.Clamp(rim.B, 0, 1) * 255)));
+        if (settings.MagnifierLive) shareable = ShareableLens.TryCreate(shape, CornerShare, settings.LensShowsCursor);
+        // A frozen picture is copied before any window shows, so only the copying live lens has to hide from captures.
+        var hide = settings.MagnifierLive && shareable == null;
         foreach (var m in monitors)
         {
-            var window = NewWindow(m);
+            var window = new OverlayWindow(m, excludeFromCapture: hide);
             var picture = new Image { Stretch = Stretch.Fill, IsHitTestVisible = false };
             RenderOptions.SetBitmapScalingMode(picture, settings.MagnifierCrisp ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.Linear);
             Geometry mask = shape == LensShape.Circle ? new EllipseGeometry() : shape.Outline() != null ? new PathGeometry() : new RectangleGeometry();
@@ -81,12 +86,12 @@ internal sealed class MagnifierSession : OverlaySession
             Windows.Add(window);
             lenses.Add(new Lens { Window = window, Clip = clip, Picture = picture, BlackRing = black, ColourRing = colour, Mask = mask });
         }
-        live = settings.MagnifierLive && Windows.All(w => w.ExcludedFromCapture);
+        live = hide && Windows.All(w => w.ExcludedFromCapture);
         showsPointer = live && settings.LensShowsCursor;
         frameSeconds = 1.0 / Math.Clamp(settings.LiveFrameRate, 1, 120);
-        if (settings.MagnifierLive && !live) Log.Info("Live magnifier needs Windows 10 (version 2004) or newer to keep the lens out of its own picture; showing a snapshot instead");
+        if (hide && !live) Log.Info("Windows could not make a live magnifier; showing a snapshot instead");
         if (live) GrabAround(start);
-        else GrabDesktop();
+        else if (shareable == null) GrabDesktop();
         Layout();
     }
 
@@ -94,17 +99,29 @@ internal sealed class MagnifierSession : OverlaySession
     public double Zoom => magnification;
 
     /// <summary>False if there was no picture to show (the screen could not be copied).</summary>
-    public bool HasPicture => grabber.Bitmap != null;
+    public bool HasPicture => shareable != null || grabber.Bitmap != null;
 
     protected override void Shown()
     {
         if (!subscribed) { CompositionTarget.Rendering += OnFrame; subscribed = true; }
+        shareable?.Show(Windows.Select(w => w.Hwnd).ToList());
     }
 
     protected override void Closing()
     {
         if (subscribed) { CompositionTarget.Rendering -= OnFrame; subscribed = false; }
         grabber.Dispose();
+        FadeOutShareable();
+    }
+
+    /// <summary>Keep the picture fading with the rim, and take it away when the rim's window closes.</summary>
+    private void FadeOutShareable()
+    {
+        if (shareable is not { } lens) return;
+        var rim = Windows[0];
+        void Follow(object? s, EventArgs e) => lens.Fade(rim.Opacity);
+        CompositionTarget.Rendering += Follow;
+        rim.Closed += (_, _) => { CompositionTarget.Rendering -= Follow; lens.Dispose(); };
     }
 
     public override void Move(PointD p)
@@ -146,8 +163,19 @@ internal sealed class MagnifierSession : OverlaySession
                 if (now - lastGrab >= frameSeconds || !Covers()) GrabAround(position);
             }
             Layout();
+            UpdateShareable();
         }
         catch (Exception ex) { Log.Warn("Magnifier frame failed: " + ex.Message); }
+    }
+
+    private void UpdateShareable()
+    {
+        if (shareable == null) return;
+        // The rim windows do the fading; the lens follows them.
+        var now = clock.Elapsed.TotalSeconds;
+        var redraw = position.X != drawnAt.X || position.Y != drawnAt.Y || now - lastGrab >= frameSeconds;
+        if (redraw) { lastGrab = now; drawnAt = position; }
+        shareable.Update(position, (int)Math.Round(Radius() * 2) - 2, magnification, Windows[0].Opacity, Windows.Select(w => w.Hwnd).ToList(), redraw);
     }
 
     /// <summary>Whether the last copy still covers everything the lens would show at the pointer now.</summary>
@@ -171,14 +199,15 @@ internal sealed class MagnifierSession : OverlaySession
             var local = new PointD(position.X - w.Monitor.X, position.Y - w.Monitor.Y);
             // Skip the work when the lens is wholly on other monitors.
             var nearestX = Math.Clamp(local.X, 0, w.Monitor.Width); var nearestY = Math.Clamp(local.Y, 0, w.Monitor.Height);
-            var visible = Math.Sqrt((local.X - nearestX) * (local.X - nearestX) + (local.Y - nearestY) * (local.Y - nearestY)) < r && grabber.Bitmap != null;
+            var visible = Math.Sqrt((local.X - nearestX) * (local.X - nearestX) + (local.Y - nearestY) * (local.Y - nearestY)) < r && HasPicture;
             var vis = visible ? Visibility.Visible : Visibility.Collapsed;
-            l.Clip.Visibility = vis; l.BlackRing.Visibility = vis; l.ColourRing.Visibility = vis;
+            l.Clip.Visibility = shareable == null ? vis : Visibility.Collapsed; l.BlackRing.Visibility = vis; l.ColourRing.Visibility = vis;
             if (!visible) continue;
 
             if (l.Mask is EllipseGeometry ellipse) { ellipse.Center = p; ellipse.RadiusX = ellipse.RadiusY = rUnits; }
             else if (l.Mask is PathGeometry path) { path.Figures.Clear(); path.Figures.Add(OutlineFigure(p, rUnits)); }
             else if (l.Mask is RectangleGeometry rect) { rect.Rect = new Rect(p.X - rUnits, p.Y - rUnits, rUnits * 2, rUnits * 2); rect.RadiusX = rect.RadiusY = rUnits * CornerShare; }
+            if (shareable != null) { PlaceRing(l.BlackRing, p, rUnits - BandUnits / 2); PlaceRing(l.ColourRing, p, rUnits - BandUnits * 1.5); continue; }
             // The picture, scaled about the pointer: a source point s lands at pointer + (s - pointer) * magnification.
             l.Picture.Source = grabber.Bitmap;
             var sx = grabber.SourceX - w.Monitor.X; var sy = grabber.SourceY - w.Monitor.Y;
