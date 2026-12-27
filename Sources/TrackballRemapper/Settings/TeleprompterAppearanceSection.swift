@@ -51,6 +51,8 @@ struct TeleprompterReadingSection: View {
             MaterialSwitchItem("Count 3, 2, 1 before Pace starts", isOn: binding(\.countdown))
             MaterialChoiceItem(title: "A clicker press moves", choices: [(true, "A sentence"), (false, "A paragraph")], selection: binding(\.clickerStepsBySentence))
                 .searchAnchor("teleprompter.clicker")
+            MaterialSwitchItem("Follow my slides (Page Up, Page Down and arrows)", isOn: binding(\.followSlides))
+            MaterialRowNote(text: "Jumps to the matching \"# Slide N\" as your slideshow moves. Jump by section to correct the count.")
         }
     }
 

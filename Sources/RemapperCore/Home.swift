@@ -105,6 +105,7 @@ public enum HomeCatalog {
         HomeAction(id: "zoom", title: "Zoom", symbol: "plus.magnifyingglass", kind: .act, command: "zoom.show", summary: "Freeze the screen and zoom in"),
         HomeAction(id: "draw", title: "Draw", symbol: "pencil.tip", kind: .act, command: "draw.show", summary: "Draw on the screen"),
         HomeAction(id: "break", title: "Break Timer", symbol: "timer", kind: .act, command: "break.start", summary: "Start the break timer"),
+        HomeAction(id: "teleprompter", title: "Teleprompter", symbol: "text.alignleft", kind: .act, command: "teleprompter.toggle", summary: "Show or hide your script"),
         HomeAction(id: "talk-timer", title: "Talk Timer", symbol: "stopwatch", kind: .toggle, command: "talk-timer.toggle", summary: "Countdown timer with haptic pacing cues"),
     ]
 

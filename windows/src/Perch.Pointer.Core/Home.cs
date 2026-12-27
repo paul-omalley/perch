@@ -178,6 +178,7 @@ public static class HomeCatalog
         new HomeAction("zoom", "Zoom", "plus.magnifyingglass", HomeActionKind.Act, "zoom.show", "Freeze the screen and zoom in"),
         new HomeAction("draw", "Draw", "pencil.tip", HomeActionKind.Act, "draw.show", "Draw on the screen"),
         new HomeAction("break", "Break Timer", "timer", HomeActionKind.Act, "break.start", "Start the break timer"),
+        new HomeAction("teleprompter", "Teleprompter", "text.alignleft", HomeActionKind.Act, "teleprompter.toggle", "Show or hide your script"),
         new HomeAction("talk-timer", "Talk Timer", "stopwatch", HomeActionKind.Toggle, "talk-timer.toggle", "Countdown timer with haptic pacing cues"),
     };
 

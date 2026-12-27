@@ -25,6 +25,8 @@ final class ScriptTextView: NSView {
 
     private let storage = NSTextStorage()
     private let layoutManager = NSLayoutManager()
+    /// The cue badges: where each is in the text, and its colour.
+    private var badges: [(range: NSRange, colour: NSColor)] = []
     private let container = NSTextContainer()
     private var blocks: [ScriptBlock] = []
     private var style = Style()
@@ -111,6 +113,7 @@ final class ScriptTextView: NSView {
         var length = 0
         var words: [Int] = []
         var headings: [Int] = []
+        badges = []
         func append(_ text: String, _ attrs: [NSAttributedString.Key: Any]) {
             if length > 0 { out.append(NSAttributedString(string: "\n", attributes: attrs)); length += 1 }
             out.append(NSAttributedString(string: text, attributes: attrs))
@@ -122,7 +125,19 @@ final class ScriptTextView: NSView {
                 headings.append(length + (length > 0 ? 1 : 0))
                 append(text.uppercased(), headingAttrs)
             case .direction(let text):
-                append("[\(text)]", directionAttrs)
+                if let cue = CueKind.of(text) {
+                    let colour: NSColor = cue == .pause ? .systemOrange : cue == .demo ? .systemPurple : .systemBlue
+                    if length > 0 { out.append(NSAttributedString(string: "\n", attributes: directionAttrs)); length += 1 }
+                    let label = "\u{2007}\(text.uppercased())\u{2007}"
+                    var badge = directionAttrs
+                    badge[.font] = NSFont.systemFont(ofSize: directionSize, weight: .bold)
+                    badge[.foregroundColor] = NSColor.black
+                    out.append(NSAttributedString(string: label, attributes: badge))
+                    badges.append((NSRange(location: length, length: (label as NSString).length), colour))
+                    length += (label as NSString).length
+                } else {
+                    append("[\(text)]", directionAttrs)
+                }
             case .spoken(let text):
                 // The words are joined with single spaces, so word i here is word i of `ScriptStats.spokenWords`.
                 let parts = text.split(whereSeparator: { $0.isWhitespace }).map(String.init)
@@ -189,6 +204,15 @@ final class ScriptTextView: NSView {
         let visible = CGRect(x: 0, y: offset, width: container.size.width, height: bounds.height)
         let glyphs = layoutManager.glyphRange(forBoundingRect: visible, in: container)
         layoutManager.drawBackground(forGlyphRange: glyphs, at: origin)
+        for badge in badges {
+            let range = layoutManager.glyphRange(forCharacterRange: badge.range, actualCharacterRange: nil)
+            guard NSIntersectionRange(range, glyphs).length > 0 else { continue }
+            layoutManager.enumerateEnclosingRects(forGlyphRange: range, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: container) { rect, _ in
+                let pill = rect.offsetBy(dx: origin.x, dy: origin.y)
+                badge.colour.setFill()
+                NSBezierPath(roundedRect: pill, xRadius: pill.height / 2, yRadius: pill.height / 2).fill()
+            }
+        }
         layoutManager.drawGlyphs(forGlyphRange: glyphs, at: origin)
         colour.withAlphaComponent(0.25).setFill()
         for top in headingTops where top >= offset - 20 && top <= offset + bounds.height + 20 {
