@@ -15,4 +15,14 @@ final class ModifierBindingTests: XCTestCase {
         XCTAssertEqual(c.resolved(device: nil, app: "b", modifiers: ["control"]).binding(for: t)?.action.kind, .effects)
         XCTAssertEqual(c.resolved(device: nil, app: "a", modifiers: ["control"]).binding(for: t)?.action.kind, .pointerSpeed)
     }
+
+    func testAChordNeedsItsHeldButton() {
+        let starter = Trigger(.hidBit, 3), second = Trigger(.hidBit, 4)
+        var c = AppConfig(bindings: [])
+        c.modifierBindings = [ModifierBinding(trigger: second, modifiers: [], action: ActionSpec(.effects), hold: starter)]
+        XCTAssertEqual(c.chordStarters(device: nil, app: nil), [starter])
+        XCTAssertNil(c.resolved(device: nil, app: nil, modifiers: []).binding(for: second))
+        XCTAssertEqual(c.resolved(device: nil, app: nil, modifiers: [], holding: [starter]).binding(for: second)?.action.kind, .effects)
+        XCTAssertEqual(c.resolved(device: nil, app: nil, modifiers: []).binding(for: starter)?.action.kind, .mouseClick)
+    }
 }

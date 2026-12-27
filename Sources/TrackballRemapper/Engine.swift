@@ -67,6 +67,8 @@ final class Engine {
     /// The binding each held control went down with, so its release (and a held shortcut's
     /// key-up) runs the same action even if the app in front changed in between.
     private var pressedBindings: [Trigger: ButtonBinding] = [:]
+    /// Chord-starting buttons that are down, and whether a second button has used them. Their own action waits for the release.
+    private var waitingStarters: [Trigger: (binding: ButtonBinding, used: Bool)] = [:]
     /// Mouse buttons whose press we swallowed, so the matching release is swallowed too.
     private var swallowedDown: Set<Int> = []
     private let gate: ActivationGate
@@ -145,8 +147,8 @@ final class Engine {
             if flags.contains(.maskAlternate) { held.insert("option") }
             if flags.contains(.maskShift) { held.insert("shift") }
             if flags.contains(.maskCommand) { held.insert("command") }
-            // Looked up each time rather than cached: the keys change between presses.
-            if !held.isEmpty { return config.resolved(device: activeDevice, app: frontmostApp, modifiers: held) }
+            // Looked up each time rather than cached: the keys and buttons held change between presses.
+            return config.resolved(device: activeDevice, app: frontmostApp, modifiers: held, holding: Set(waitingStarters.keys))
         }
         if let hit = resolvedCache[scope] { return hit }
         let r = config.resolved(device: activeDevice, app: frontmostApp)
@@ -228,9 +230,20 @@ final class Engine {
 
     func trigger(_ trigger: Trigger, down: Bool) {
         guard mode == .run, enabled else { return }
+        if !down, let waiting = waitingStarters.removeValue(forKey: trigger) {
+            if !waiting.used { perform(waiting.binding.action, trigger: trigger, down: true); perform(waiting.binding.action, trigger: trigger, down: false) }
+            return
+        }
         let binding: ButtonBinding
         if down {
             guard let b = current.binding(for: trigger) ?? Engine.defaultBinding(for: trigger) else { return }
+            if trigger.kind == .hidBit, config.chordStarters(device: activeDevice, app: frontmostApp).contains(trigger) {
+                waitingStarters[trigger] = (b, false)
+                return
+            }
+            for entry in config.modifierBindings ?? [] where entry.trigger == trigger && entry.action == b.action {
+                if let hold = entry.hold { waitingStarters[hold]?.used = true }
+            }
             pressedBindings[trigger] = b
             binding = b
         } else {
@@ -1554,6 +1567,7 @@ final class Engine {
             heldSyntheticButton = nil
         }
         pressedBindings.removeAll()
+        waitingStarters.removeAll()
         MacroPlayer.shared.stopAll()        // lets go of every key and button a macro holds, before this returns
         cancelPresses()
         closeRing("reset")

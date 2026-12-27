@@ -82,6 +82,7 @@ private struct ModifierBindingsSection: View {
     let controls: [ControlSpec]
     @State private var adding = false
     @State private var keys: Set<String> = []
+    @State private var hold: Trigger?
     @State private var trigger = Trigger(.hidBit, 3)
     @State private var row = ButtonRow()
 
@@ -98,23 +99,27 @@ private struct ModifierBindingsSection: View {
         let held = ModifierBinding.names.filter(b.modifiers.contains).compactMap { Self.symbols[$0] }.joined()
         let control = controls.first { $0.trigger == b.trigger }?.name ?? "\(b.trigger.kind) \(b.trigger.value)"
         let action = ButtonRow(action: b.action).summary(macros: store.config.macroList)
+        if let hold = b.hold { return "Hold \(controls.first { $0.trigger == hold }?.name ?? "button \(hold.value + 1)") + \(control): \(action)" }
         return "\(held) \(control): \(action)"
     }
+
+    // Either keys or a held button, never both, and a button cannot be held for itself.
+    private var canSave: Bool { keys.isEmpty == (hold != nil) && hold != trigger }
 
     private func save() {
         var scratch = AppConfig(bindings: [])
         scratch.setRow(row, for: trigger)
-        guard let action = scratch.bindings.first?.action, !keys.isEmpty else { return }
-        var list = (store.config.modifierBindings ?? []).filter { !(here($0) && $0.trigger == trigger && Set($0.modifiers) == keys) }
+        guard let action = scratch.bindings.first?.action, canSave else { return }
+        var list = (store.config.modifierBindings ?? []).filter { !(here($0) && $0.trigger == trigger && Set($0.modifiers) == keys && $0.hold == hold) }
         list.append(ModifierBinding(trigger: trigger, modifiers: ModifierBinding.names.filter(keys.contains), action: action,
-                                    device: store.scope.device, app: store.scope.app))
+                                    device: store.scope.device, app: store.scope.app, hold: hold))
         store.config.modifierBindings = list
         adding = false
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("With modifier keys").font(.headline)
+            Text("With modifier keys or a held button").font(.headline)
             ForEach(Array((store.config.modifierBindings ?? []).enumerated()).filter { here($0.element) }, id: \.offset) { index, binding in
                 HStack {
                     Text(title(binding))
@@ -122,7 +127,7 @@ private struct ModifierBindingsSection: View {
                     Button("Remove") { store.config.modifierBindings?.remove(at: index) }
                 }
             }
-            Button("Add…") { keys = []; row = ButtonRow(); trigger = usable.first?.trigger ?? trigger; adding = true }
+            Button("Add…") { keys = []; hold = nil; row = ButtonRow(); trigger = usable.first?.trigger ?? trigger; adding = true }
                 .disabled(usable.isEmpty)
         }
         .padding(12)
@@ -136,6 +141,10 @@ private struct ModifierBindingsSection: View {
                             .toggleStyle(.button)
                     }
                 }
+                Picker("While holding", selection: $hold) {
+                    Text("No button").tag(Trigger?.none)
+                    ForEach(usable.filter { $0.trigger.kind == .hidBit }, id: \.trigger) { Text($0.name).tag(Trigger?.some($0.trigger)) }
+                }
                 Picker("Control", selection: $trigger) {
                     ForEach(usable, id: \.trigger) { Text($0.name).tag($0.trigger) }
                 }
@@ -143,7 +152,7 @@ private struct ModifierBindingsSection: View {
                 if ParameterEditor.hasContent(row.actionID) {
                     ParameterEditor(row: $row, globalSlowPercent: store.config.pointerSpeed.factor * 100, macros: store.config.macroList, material: true)
                 }
-                Button("Save", action: save).disabled(keys.isEmpty || row.actionID == ActionCatalog.none)
+                Button("Save", action: save).disabled(!canSave || row.actionID == ActionCatalog.none)
             }
             .padding()
             .frame(width: 340)
