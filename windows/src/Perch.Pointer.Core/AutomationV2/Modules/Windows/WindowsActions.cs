@@ -58,7 +58,7 @@ public static class ActionTable
         ["screenshotTimer"] = "The Snipping Tool delay needs its own window",
     };
 
-    private static readonly HashSet<string> HeldButton = new() { "highlighter", "slowPointer", "scrollMode", "gesture", "press", "ring", "haptic" };
+    private static readonly HashSet<string> HeldButton = new() { "highlighter", "slowPointer", "scrollMode", "gesture", "press", "pushToTalk", "pushToMute", "ring", "haptic" };
 
     /// <summary>The readable CLI spelling of the actions that have one (contract section 9, "Readable aliases").</summary>
     public static readonly IReadOnlyDictionary<string, string> Cli = new Dictionary<string, string>

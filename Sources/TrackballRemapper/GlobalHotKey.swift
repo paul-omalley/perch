@@ -43,6 +43,10 @@ final class GlobalHotKey {
     private static var instances: [UInt32: GlobalHotKey] = [:]
     private static var handlerInstalled = false
 
+    /// Held: push-to-talk and push-to-mute.
+    static let talk = GlobalHotKey(id: 25, name: "Push-to-talk")
+    static let micMute = GlobalHotKey(id: 26, name: "Push-to-mute")
+
     var onPress: (() -> Void)?
     /// For a shortcut that is held: called when it is let go.
     var onRelease: (() -> Void)?

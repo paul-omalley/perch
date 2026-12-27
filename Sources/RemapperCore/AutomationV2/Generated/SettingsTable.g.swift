@@ -3143,6 +3143,136 @@ public enum SettingsTableData {
  },
  {
   "default": false,
+  "description": "Shows MIC LIVE or MUTED in a corner of your screen. Screen shares do not include it.",
+  "key": "audio.micPill",
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "audio",
+  "tier": "safe",
+  "title": "Mic pill",
+  "type": "bool"
+ },
+ {
+  "default": null,
+  "description": "The key code of the held push-to-talk shortcut (a macOS virtual key code). Empty means no shortcut.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "key": "audio.talkKeyCode",
+  "max": 255,
+  "min": 0,
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "audio",
+  "step": 1,
+  "tier": "guarded",
+  "title": "Push-to-talk shortcut",
+  "type": "int"
+ },
+ {
+  "default": [],
+  "description": "The modifier keys held with the push-to-talk shortcut.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "enum": [
+   {
+    "value": "control"
+   },
+   {
+    "value": "option"
+   },
+   {
+    "value": "command"
+   },
+   {
+    "value": "shift"
+   }
+  ],
+  "itemType": "enum",
+  "key": "audio.talkModifiers",
+  "maxItems": 4,
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "audio",
+  "tier": "guarded",
+  "title": "Push-to-talk modifiers",
+  "type": "list"
+ },
+ {
+  "default": null,
+  "description": "The key code of the held push-to-mute shortcut (a macOS virtual key code). Empty means no shortcut.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "key": "audio.muteKeyCode",
+  "max": 255,
+  "min": 0,
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "audio",
+  "step": 1,
+  "tier": "guarded",
+  "title": "Push-to-mute shortcut",
+  "type": "int"
+ },
+ {
+  "default": [],
+  "description": "The modifier keys held with the push-to-mute shortcut.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "enum": [
+   {
+    "value": "control"
+   },
+   {
+    "value": "option"
+   },
+   {
+    "value": "command"
+   },
+   {
+    "value": "shift"
+   }
+  ],
+  "itemType": "enum",
+  "key": "audio.muteModifiers",
+  "maxItems": 4,
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "audio",
+  "tier": "guarded",
+  "title": "Push-to-mute modifiers",
+  "type": "list"
+ },
+ {
+  "default": false,
   "description": "Makes a key a Hyper key: held, it holds Command, Option, Control and Shift together. Turning it on remaps that key on every keyboard until Perch quits or it is turned off.",
   "effects": [
    "changes-what-runs"

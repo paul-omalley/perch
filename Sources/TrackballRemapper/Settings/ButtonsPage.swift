@@ -488,7 +488,7 @@ struct ActionPicker: View {
 
     /// The choices the pop-up lists under `category` (the accessibility check reads the same list, as a SwiftUI pop-up's items are not in the tree until it opens).
     static func items(in category: CatalogCategory, nested: Bool, hidden: Set<String>) -> [CatalogEntry] {
-        ActionCatalog.entries(in: category).filter { !(nested && ($0.id == ActionCatalog.gesture || $0.id == ActionCatalog.press || $0.id == ActionCatalog.ring || $0.id == ActionCatalog.macro)) && !hidden.contains($0.id) }
+        ActionCatalog.entries(in: category).filter { !(nested && ($0.id == "pushToTalk" || $0.id == "pushToMute" || $0.id == ActionCatalog.gesture || $0.id == ActionCatalog.press || $0.id == ActionCatalog.ring || $0.id == ActionCatalog.macro)) && !hidden.contains($0.id) }
     }
 
     var body: some View {
@@ -820,7 +820,7 @@ struct RingEditor: View {
 
     /// What a slot's picker leaves out: a gesture, a short and long press and a ring (which `ActionsRingSpec.allowedInSlot` refuses), and any catalogue
     /// action whose kind a slot may not hold. A macro stays: a slot runs it as the engine runs any other (`allowMacro: true`).
-    static let hiddenInSlot: Set<String> = Set([ActionCatalog.gesture, ActionCatalog.press, ActionCatalog.ring]).union(ActionCatalog.entries.compactMap { e in
+    static let hiddenInSlot: Set<String> = Set([ActionCatalog.gesture, ActionCatalog.press, ActionCatalog.ring, "pushToTalk", "pushToMute"]).union(ActionCatalog.entries.compactMap { e in
         e.spec.map { ActionsRingSpec.allowedInSlot($0.kind) ? nil : e.id } ?? nil
     })
 

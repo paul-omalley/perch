@@ -88,6 +88,7 @@ public sealed class AudioController
 
     public string SetMuted(bool muted, string uid, AudioScope scope)
     {
+        if (heldLive == uid) heldLive = null;
         var name = DisplayName(uid);
         var key = new AudioKey(uid, scope);
         var device = hardware.Devices().FirstOrDefault(d => d.Uid == uid);
@@ -135,6 +136,44 @@ public sealed class AudioController
             return CouldNotChange(name);
         }
         return muted ? $"Muted {name}" : $"Unmuted {name}";
+    }
+
+    private string? heldLive;
+
+    /// <summary>Whether a microphone is silent right now, as it reports itself; null when it is not there or cannot say.</summary>
+    public bool? InputMuted(string uid)
+    {
+        var device = hardware.Devices().FirstOrDefault(d => d.Uid == uid);
+        if (device == null || !device.HasInput) return null;
+        var level = hardware.Level(new AudioKey(uid, AudioScope.Input));
+        return device.InputMute switch { MuteControl.Mute => level.Muted, MuteControl.VolumeOnly => level.Volume is { } v ? v == 0f : null, _ => null };
+    }
+
+    public string? DefaultInput => hardware.DefaultUid(AudioScope.Input);
+
+    /// <summary>
+    /// Mute or unmute a microphone for as long as a button is held. Nothing is saved: the remembered mute list stands, and applies again
+    /// once the hold mutes. Returns whether the microphone reads back as asked.
+    /// </summary>
+    public void EndHold() => heldLive = null;
+
+    public bool HoldMute(string uid, bool muted)
+    {
+        var device = hardware.Devices().FirstOrDefault(d => d.Uid == uid);
+        if (device == null || !device.HasInput || !device.InputMute.CanSilence()) return false;
+        var key = new AudioKey(uid, AudioScope.Input);
+        heldLive = muted ? null : uid;
+        bool ok;
+        if (muted)
+        {
+            var levels = new Dictionary<AudioKey, AudioLevel> { [key] = hardware.Level(key) };
+            ok = Perform(AudioEnforcement.MutePlan(new[] { device }, levels, new AudioSettings(mutedInputs: new List<string> { uid })), levels);
+        }
+        else
+        {
+            ok = Release(key);
+        }
+        return ok;
     }
 
     public IReadOnlyList<AudioPageRow> DeviceRows()
@@ -205,6 +244,7 @@ public sealed class AudioController
         if (!settings.Enabled || !settings.KeepMuted) return;
 
         var s = settings.Clamped();
+        if (heldLive != null) s.MutedInputs.Remove(heldLive);       // push-to-talk is speaking through a muted microphone
         var at = now();
         var listedOut = s.MutedOutputs.ToHashSet(StringComparer.Ordinal);
         var listedIn = s.MutedInputs.ToHashSet(StringComparer.Ordinal);

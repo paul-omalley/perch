@@ -92,3 +92,16 @@ Nothing below has been run. Test with a spare output you do not mind silencing, 
 - `Sources/TrackballRemapper/Settings/AudioPage.swift`: the Audio page.
 - `docs/schemas/settings/audio.json`: the settings table entries. `perch` and the generated tables read these.
 - `--selftest-audio` prints every device, the two defaults and each level, then quits. It is read-only.
+
+## Push-to-talk and push-to-mute (2.25.0, Mac and Windows)
+
+* **Push-to-talk** makes the microphone live only while held; **Push-to-mute** mutes it only while held. Bind them on the Buttons page, or set a held shortcut on the Audio page. Gestures, ring slots and `perch` commands cannot use them: they have no release.
+* They act on the default input device (Wave devices through Wave Link), and are not saved to the muted list.
+* Before the first press the microphone is left as it is. After push-to-talk has been used it rests muted, including when Perch quits.
+* **A lost release ends muted:** a lost device, pause, lock, sleep, quit, or a hold longer than 5 minutes. If Perch crashes while the mic is live it stays live until Perch starts again, which mutes it.
+* **Pill:** "Show the MIC LIVE / MUTED pill" (off to start) shows what the microphone reports. Screen shares leave it out on Windows; on macOS 15 and later some capture tools may include it.
+* A mute button inside Teams, Zoom or Meet is separate and does not move.
+
+### Not yet tried by hand
+
+Nothing here has touched a real microphone: the rules are unit tested and Windows builds. Nothing on the Mac has been compiled.

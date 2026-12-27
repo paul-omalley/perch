@@ -128,6 +128,8 @@ public static partial class MacCatalog
         new("coverBoxes", "Screen share cover boxes", CatalogCategory.Tools, Spec.System("coverBoxes")),
         new("coverEdit", "Edit cover boxes", CatalogCategory.Tools, Spec.System("coverEdit")),
         new("privacyCurtain", "Privacy curtain", CatalogCategory.Tools, Spec.System("privacyCurtain")),
+        new("pushToTalk", "Push-to-talk (hold)", CatalogCategory.Tools, Spec.System("pushToTalk")),
+        new("pushToMute", "Push-to-mute (hold)", CatalogCategory.Tools, Spec.System("pushToMute")),
         new("liveDraw", "Live draw over the running apps", CatalogCategory.Tools, Spec.System("liveDraw")),
         new("liveDrawThrough", "Live draw: draw or click through", CatalogCategory.Tools, Spec.System("liveDrawThrough")),
         new("breakTimer", "Start or end a break timer", CatalogCategory.Tools, Spec.System("breakTimer")),

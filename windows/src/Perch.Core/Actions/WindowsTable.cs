@@ -105,6 +105,8 @@ public static class WindowsTable
         ["coverBoxes"] = No("Cover boxes are provided by the Pointer feature"),
         ["coverEdit"] = No("Cover boxes are provided by the Pointer feature"),
         ["privacyCurtain"] = No("Cover boxes are provided by the Pointer feature"),
+        ["pushToTalk"] = No("Push-to-talk is provided by the Pointer feature"),
+        ["pushToMute"] = No("Push-to-mute is provided by the Pointer feature"),
         ["liveDraw"] = No("Zoom and Draw is provided by the Pointer feature"),
         ["liveDrawThrough"] = No("Zoom and Draw is provided by the Pointer feature"),
         ["breakTimer"] = No("The break timer is provided by the Pointer feature"),

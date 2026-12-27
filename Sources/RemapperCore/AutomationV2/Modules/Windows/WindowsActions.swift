@@ -66,7 +66,7 @@ public enum ActionTable {
         "screenshotTimer": "The Snipping Tool delay needs its own window",
     ]
 
-    static let heldButton: Set<String> = ["highlighter", "slowPointer", "scrollMode", "gesture", "press", "ring", "haptic"]
+    static let heldButton: Set<String> = ["highlighter", "slowPointer", "scrollMode", "gesture", "press", "pushToTalk", "pushToMute", "ring", "haptic"]
     static let needsParameter: Set<String> = ["shortcut", "launch", "shell", "text"]
 
     /// The readable CLI spelling of the actions that have one (docs/cli-api-v2.md section 9, "Readable aliases").

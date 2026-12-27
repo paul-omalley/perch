@@ -374,6 +374,7 @@ final class LogitechService {
         guard force || kinds != connectedKinds else { return }
         connectedKinds = kinds
         onConnectionsChanged?(kinds)
+        DispatchQueue.main.async { MainActor.assumeIsolated { MicService.shared.deviceLost() } }
     }
 
     // MARK: Requests

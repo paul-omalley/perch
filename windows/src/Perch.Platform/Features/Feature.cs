@@ -119,6 +119,8 @@ public interface IFeatureActionHandler
     string Kind { get; }
     void Down(ActionSpec action, TriggerEvent source);
     void Up(ActionSpec action, TriggerEvent source);
+    /// <summary>The release will not come (pause, a lost device, exit). Most handlers treat that as a release.</summary>
+    void Cancel(ActionSpec action, TriggerEvent source) => Up(action, source);
 }
 
 /// <summary>What the app gives every feature. Implemented by the engine.</summary>

@@ -259,6 +259,9 @@ public sealed class PointerFeature : IPerchFeature
     public static string ChooseAudioDefault(string uid, Perch.Pointer.Core.Audio.AudioScope scope) => Current?.Audio.ChooseDefault(uid, scope) ?? "Could not change device";
     public static string SetAudioMuted(bool muted, string uid, Perch.Pointer.Core.Audio.AudioScope scope) => Current?.Audio.SetMuted(muted, uid, scope) ?? "Could not change device";
 
+    public static string? TalkShortcutProblem => Current?.Mic.TalkShortcutProblem;
+    public static string? MuteShortcutProblem => Current?.Mic.MuteShortcutProblem;
+
     // ---- Teleprompter
 
     public static bool TeleprompterAvailable => Current?.Teleprompter != null;

@@ -233,6 +233,8 @@ public enum ActionCatalog {
             CatalogEntry("coverBoxes", "Screen share cover boxes", .tools, sys("coverBoxes")),
             CatalogEntry("coverEdit", "Edit cover boxes", .tools, sys("coverEdit")),
             CatalogEntry("privacyCurtain", "Privacy curtain", .tools, sys("privacyCurtain")),
+            CatalogEntry("pushToTalk", "Push-to-talk (hold)", .tools, sys("pushToTalk")),
+            CatalogEntry("pushToMute", "Push-to-mute (hold)", .tools, sys("pushToMute")),
             CatalogEntry("liveDraw", "Live draw over the running apps", .tools, sys("liveDraw")),
             CatalogEntry("liveDrawThrough", "Live draw: draw or click through", .tools, sys("liveDrawThrough")),
             CatalogEntry("breakTimer", "Start or end a break timer", .tools, sys("breakTimer")),
