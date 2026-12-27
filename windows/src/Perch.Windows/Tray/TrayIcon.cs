@@ -118,6 +118,7 @@ internal sealed class TrayIcon : IDisposable
     public void Dispose()
     {
         awakeWatch.Stop();
+        BatteryStores.Recorded -= OnBattery;
         AppearanceSettings.TrayIconChanged -= settingsChanged;
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;

@@ -99,8 +99,8 @@ internal sealed class HealthPage : PerchPage
             batteryHost.Children.Clear();
             batteryHost.Children.Add(Section("battery", Battery));
             var folder = System.IO.Path.Combine(s.Host.DataDir, "health");
-            batteryHost.Children.Add(Ui.Section(null, null, Ui.ToggleRow("Tell me when a battery is low", "A notification at 20% and again at 10%, for any device whose battery Perch reads. This PC only.",
-                LowBatteryAlerts.Enabled(folder), v => LowBatteryAlerts.SetEnabled(folder, v))));
+            batteryHost.Children.Add(Ui.Section(null, null, Ui.ToggleRow("Tell me when a battery is low", "A notification at 20% and again at 10%, for Logitech mice whose battery Perch reads. This PC only.",
+                LowBatteryAlerts.Enabled(folder), v => { LowBatteryAlerts.SetEnabled(folder, v); if (v) BatteryStores.Announce(device.Kind); })));
         }
 
         private UIElement Battery()

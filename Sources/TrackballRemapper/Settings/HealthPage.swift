@@ -121,6 +121,7 @@ struct HealthContent: View {
     @State private var batteryDays = 7
     @State private var heatDays = 30
     @AppStorage(HealthService.lowBatteryKey) private var lowBatteryNotices = false
+    @State private var noticesDenied = false
     @Environment(\.material) private var material      // chart marks take a concrete Color
     @PerchTypeface private var interfaceFont
 
@@ -135,11 +136,21 @@ struct HealthContent: View {
             .padding(.horizontal, MaterialListMetrics.leadingSpace)
             .accessibilityElement(children: .combine)
             batterySection
-            Toggle("Tell me when a battery is low (at 20% and 10%)", isOn: $lowBatteryNotices)
+            Toggle("Tell me when a mouse battery is low (at 20% and 10%)", isOn: $lowBatteryNotices)
                 .padding(.horizontal, MaterialListMetrics.leadingSpace)
                 .onChange(of: lowBatteryNotices) {
-                    if lowBatteryNotices { UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { _, _ in } }
+                    HealthService.shared.forgetLowBatteryWarnings()
+                    noticesDenied = false
+                    if lowBatteryNotices {
+                        UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { granted, _ in
+                            DispatchQueue.main.async { noticesDenied = !granted }
+                        }
+                    }
                 }
+            if noticesDenied {
+                Text("Notifications are off for Perch. Turn them on in System Settings, under Notifications.")
+                    .font(.caption).foregroundStyle(.secondary).padding(.horizontal, MaterialListMetrics.leadingSpace)
+            }
             if model.isKeyboard { keySection } else { pollingSection }
         }
     }
