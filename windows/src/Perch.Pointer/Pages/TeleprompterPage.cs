@@ -136,7 +136,9 @@ internal sealed class TeleprompterPage : PresentingPageBase
             Ui.ToggleRow("Count 3, 2, 1", "Count in before Pace mode starts moving after opening a script.",
                 s.Countdown, v => W(t => t.Countdown = v)),
             Ui.ToggleRow("A clicker press moves a sentence", "Off: a clicker press moves a whole paragraph.",
-                s.ClickerStepsBySentence, v => W(t => t.ClickerStepsBySentence = v)).Anchor("teleprompter.clicker"));
+                s.ClickerStepsBySentence, v => W(t => t.ClickerStepsBySentence = v)).Anchor("teleprompter.clicker"),
+            Ui.ToggleRow("Follow my slides", "Page Up, Page Down and the arrows in your slideshow jump to the matching \"# Slide N\". Jump by section to correct the count.",
+                s.FollowSlides, v => W(t => t.FollowSlides = v)));
 
         // Appearance
         var textHex = s.TextColor.ToHex();

@@ -70,3 +70,22 @@ The shared item is `global/teleprompter` (Mac only), synced and backed up like t
 ## Opening and saving
 
 A reopened script carries on from its saved place. "Start from the top" is in the window's section menu (it is there even when the script has no headings), on the Teleprompter page under the open script (which shows the place, for example "Resume at 42%"), and on the Home key once the window has been clicked (End goes to the end). `teleprompter.jump --sentences -1000` also gets back to the top of most scripts. Saves of the place (every few seconds while Pace runs, and on pause, hide, a change of script and quitting) are written on a background queue, the latest one winning; a library read waits for them first, and quitting waits for the last one. A file or text dropped on the window, or Command-V while it is key, makes a new script as the page's drop and Paste do; a drop never makes the window key or brings Perch forward.
+
+## Following your slides (2.23.0)
+
+**Follow my slides** (off to start) moves the script to the matching `# Slide N` heading as you press Page Up, Page Down or the arrow keys in another app, which is what clickers send. The keys still reach your slideshow. It works only while the teleprompter shows and the script has slide headings (imported PowerPoint notes do).
+
+* Perch counts clicks, so a slide with animations needs several clicks and throws the count off. Jump by section (window menu or the Next section shortcut) to correct it.
+* A slide with no notes has no heading: the script stays put and the count carries on.
+* The count starts at slide 1 from the top of the script, and is not limited to the slides that have notes. Keys with Ctrl, Alt, Command or Windows held, and keys typed into Perch itself, do not count.
+* While it is on, arrow keys used in any other app move the script too.
+* Hidden PowerPoint slides are not counted; their notes come in under a "Hidden slide" heading. Decks imported before 2.23.0 keep their old numbers, so import them again.
+* HTML decks other than session decks (`<section class="slide">`) are numbered by note, not by slide, so following goes wrong if a slide has no notes. Edit the headings to match the slide numbers.
+
+## Cue badges
+
+`[PAUSE]`, `[DEMO ...]` and `[NEXT SLIDE]` show as amber, purple and blue badges. Other directions keep the plain style. Voice mode does not expect you to read any of them.
+
+## Not yet tried by hand (2.23.0)
+
+The Windows badges were rendered to a picture. Not tried: following a real slideshow or clicker, the Home tile and the settings row. Nothing on the Mac has been compiled.

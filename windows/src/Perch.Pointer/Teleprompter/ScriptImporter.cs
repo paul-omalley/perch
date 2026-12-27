@@ -110,6 +110,7 @@ internal static class ScriptImporter
 
             var notes = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
             var slideRels = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+            var slideXml = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in archive.Entries)
             {
                 var name = entry.FullName.Replace('\\', '/');
@@ -118,8 +119,10 @@ internal static class ScriptImporter
                     notes[name] = ReadAll(entry);
                 else if (name.StartsWith("ppt/slides/_rels/", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".rels", StringComparison.OrdinalIgnoreCase))
                     slideRels[name] = ReadAll(entry);
+                else if (name.StartsWith("ppt/slides/", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
+                    slideXml[name] = ReadAll(entry);
             }
-            var slides = TextExtraction.PptxNotes(presentation, rels, notes, slideRels);
+            var slides = TextExtraction.PptxNotes(presentation, rels, notes, slideRels, slideXml);
             return ImportAssembler.RawFromSlides(slides);
         }
         catch (ImportException) { throw; }

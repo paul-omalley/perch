@@ -107,6 +107,8 @@ public struct TeleprompterSettings: Codable, Equatable, Sendable {
     public var snapToTop: Bool
     /// A clicker press steps a sentence at a time rather than a line.
     public var clickerStepsBySentence: Bool
+    /// Jump to "# Slide N" as Page Up, Page Down and the arrows change slides in another app.
+    public var followSlides: Bool
     /// The voice model's name; empty for none chosen.
     public var voiceModel: String
     /// The microphone's id; empty for the system default.
@@ -127,13 +129,14 @@ public struct TeleprompterSettings: Codable, Equatable, Sendable {
                 fontSize: Double = 56, lineSpacing: Double = 1.4, sideMargin: Double = 40,
                 textColor: RGBA = TeleprompterSettings.defaultTextColor, backgroundColor: RGBA = TeleprompterSettings.defaultBackgroundColor,
                 mirror: Bool = false, guideBand: Bool = true, clickThrough: Bool = false, excludeFromCapture: Bool = true, countdown: Bool = true,
-                snapToTop: Bool = false, clickerStepsBySentence: Bool = true, voiceModel: String = "", microphoneID: String = "",
+                snapToTop: Bool = false, clickerStepsBySentence: Bool = true, followSlides: Bool = false, voiceModel: String = "", microphoneID: String = "",
                 cleaner: CleanerOptions = CleanerOptions()) {
         self.keys = keys; self.mode = mode; self.wpm = wpm; self.opacity = opacity
         self.fontSize = fontSize; self.lineSpacing = lineSpacing; self.sideMargin = sideMargin
         self.textColor = textColor; self.backgroundColor = backgroundColor
         self.mirror = mirror; self.guideBand = guideBand; self.clickThrough = clickThrough; self.excludeFromCapture = excludeFromCapture
         self.countdown = countdown; self.snapToTop = snapToTop; self.clickerStepsBySentence = clickerStepsBySentence
+        self.followSlides = followSlides
         self.voiceModel = voiceModel; self.microphoneID = microphoneID; self.cleaner = cleaner
     }
 
@@ -160,6 +163,7 @@ public struct TeleprompterSettings: Codable, Equatable, Sendable {
         mirror = get(.mirror, d.mirror); guideBand = get(.guideBand, d.guideBand); clickThrough = get(.clickThrough, d.clickThrough)
         excludeFromCapture = get(.excludeFromCapture, d.excludeFromCapture); countdown = get(.countdown, d.countdown)
         snapToTop = get(.snapToTop, d.snapToTop); clickerStepsBySentence = get(.clickerStepsBySentence, d.clickerStepsBySentence)
+        followSlides = get(.followSlides, d.followSlides)
         voiceModel = get(.voiceModel, d.voiceModel); microphoneID = get(.microphoneID, d.microphoneID)
         cleaner = get(.cleaner, d.cleaner)
     }

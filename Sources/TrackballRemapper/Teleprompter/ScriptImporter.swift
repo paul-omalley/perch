@@ -124,7 +124,7 @@ enum ScriptImporter {
         let names = try ZipEntries.list(file, prefix: "ppt/")
         let notePaths = names.filter { $0.hasPrefix("ppt/notesSlides/") && $0.hasSuffix(".xml") }
         let relPaths = names.filter { $0.hasPrefix("ppt/slides/_rels/") && $0.hasSuffix(".rels") }
-        let parts = try ZipEntries.read(file, paths: [presentationPath, presentationRelsPath] + notePaths + relPaths)
+        let parts = try ZipEntries.read(file, paths: [presentationPath, presentationRelsPath] + notePaths + relPaths + names.filter { $0.hasPrefix("ppt/slides/") && $0.hasSuffix(".xml") })
         guard let presentation = parts[presentationPath], let rels = parts[presentationRelsPath] else { throw ImportError.protectedOrDamaged }
         func subset(_ paths: [String]) -> [String: Data] {
             var out: [String: Data] = [:]
@@ -132,7 +132,8 @@ enum ScriptImporter {
             return out
         }
         let slides = TextExtraction.pptxNotes(presentationXML: presentation, presentationRels: rels,
-                                              notesByPath: subset(notePaths), slideRelsByPath: subset(relPaths))
+                                              notesByPath: subset(notePaths), slideRelsByPath: subset(relPaths),
+                                              slidesByPath: subset(names.filter { $0.hasPrefix("ppt/slides/") && $0.hasSuffix(".xml") }))
         return ImportAssembler.raw(fromSlides: slides)
     }
 

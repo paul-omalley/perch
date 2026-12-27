@@ -245,6 +245,8 @@ public sealed class TeleprompterSettings : IEquatable<TeleprompterSettings>
     public bool Countdown { get; set; } = true;
     public bool SnapToTop { get; set; }
     public bool ClickerStepsBySentence { get; set; } = true;
+    /// <summary>Jump to "# Slide N" as Page Up, Page Down and the arrows change slides in another app.</summary>
+    public bool FollowSlides { get; set; }
     public string VoiceModel { get; set; } = "";
     public string MicrophoneID { get; set; } = "";
     public CleanerOptions Cleaner { get; set; } = new();
@@ -268,6 +270,7 @@ public sealed class TeleprompterSettings : IEquatable<TeleprompterSettings>
         Countdown = Countdown,
         SnapToTop = SnapToTop,
         ClickerStepsBySentence = ClickerStepsBySentence,
+        FollowSlides = FollowSlides,
         VoiceModel = VoiceModel,
         MicrophoneID = MicrophoneID,
         Cleaner = Cleaner.Clone(),
@@ -338,7 +341,7 @@ public sealed class TeleprompterSettings : IEquatable<TeleprompterSettings>
         && SameColour(TextColor, o.TextColor) && SameColour(BackgroundColor, o.BackgroundColor)
         && Mirror == o.Mirror && GuideBand == o.GuideBand && ClickThrough == o.ClickThrough
         && ExcludeFromCapture == o.ExcludeFromCapture && Countdown == o.Countdown
-        && SnapToTop == o.SnapToTop && ClickerStepsBySentence == o.ClickerStepsBySentence
+        && SnapToTop == o.SnapToTop && ClickerStepsBySentence == o.ClickerStepsBySentence && FollowSlides == o.FollowSlides
         && string.Equals(VoiceModel, o.VoiceModel, StringComparison.Ordinal)
         && string.Equals(MicrophoneID, o.MicrophoneID, StringComparison.Ordinal)
         && Cleaner.Equals(o.Cleaner)
@@ -435,6 +438,7 @@ internal sealed class TeleprompterSettingsConverter : JsonConverter<Teleprompter
                 case "countdown" when v.ValueKind is JsonValueKind.True or JsonValueKind.False: s.Countdown = v.GetBoolean(); break;
                 case "snapToTop" when v.ValueKind is JsonValueKind.True or JsonValueKind.False: s.SnapToTop = v.GetBoolean(); break;
                 case "clickerStepsBySentence" when v.ValueKind is JsonValueKind.True or JsonValueKind.False: s.ClickerStepsBySentence = v.GetBoolean(); break;
+                case "followSlides" when v.ValueKind is JsonValueKind.True or JsonValueKind.False: s.FollowSlides = v.GetBoolean(); break;
                 case "voiceModel" when v.ValueKind == JsonValueKind.String: s.VoiceModel = v.GetString() ?? ""; break;
                 case "microphoneID" when v.ValueKind == JsonValueKind.String: s.MicrophoneID = v.GetString() ?? ""; break;
                 case "cleaner" when v.ValueKind == JsonValueKind.Object:
@@ -483,6 +487,7 @@ internal sealed class TeleprompterSettingsConverter : JsonConverter<Teleprompter
         writer.WriteBoolean("countdown", value.Countdown);
         writer.WriteBoolean("snapToTop", value.SnapToTop);
         writer.WriteBoolean("clickerStepsBySentence", value.ClickerStepsBySentence);
+        writer.WriteBoolean("followSlides", value.FollowSlides);
         writer.WriteString("voiceModel", value.VoiceModel);
         writer.WriteString("microphoneID", value.MicrophoneID);
         writer.WritePropertyName("cleaner");

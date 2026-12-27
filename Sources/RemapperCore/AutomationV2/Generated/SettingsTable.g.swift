@@ -5168,6 +5168,22 @@ public enum SettingsTableData {
   "type": "bool"
  },
  {
+  "default": false,
+  "description": "While the teleprompter shows, Page Up, Page Down and the arrow keys pressed in other apps move to the matching \"# Slide N\" heading.",
+  "key": "teleprompter.followSlides",
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Follow my slides",
+  "type": "bool"
+ },
+ {
   "default": "",
   "description": "The id of the speech model Voice mode uses. Empty means the recommended model.",
   "key": "teleprompter.voiceModel",

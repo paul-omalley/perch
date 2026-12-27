@@ -270,6 +270,7 @@ final class TeleprompterService {
         guard wordCount > 0 else { return }
         let stops = Array(Set(sections.map(\.word).filter { $0 < wordCount })).sorted()
         seek(ScriptNavigation.target(from: run.position, stops: stops, steps: steps, wordCount: wordCount))
+        slide = SlideFollow.chosen(sections, position: run.position)      // jumping by section also corrects the slide count
     }
 
     /// "Start from the top" (the window's section menu, the page's open script row, the Home key). A reopened script carries on from its
@@ -277,6 +278,7 @@ final class TeleprompterService {
     func startFromTop() {
         guard wordCount > 0 else { return }
         seek(TeleprompterRun.top)
+        slide = SlideFollow.at(sections, position: run.position)
     }
 
     /// The End key: the end of the script.
@@ -743,10 +745,52 @@ final class TeleprompterService {
         sentenceStops = built.sentenceStops
         paragraphStops = built.paragraphStops
         sections = built.sections
+        slideStale = true       // the caller sets the position after this
         run.seek(to: run.position, wordCount: wordCount)
         voiceTarget = nil
         applyVoice(voice.load(scriptWords: spokenWords, position: Int(run.position)))
         panel?.scriptView.setScript(blocks, sections: sections)
+    }
+
+    // MARK: Following slides
+
+    private var slideMonitor: Any?
+    private var slide = 1
+    private var slideStale = false
+
+    private func countFromPosition() {
+        guard slideStale else { return }
+        slideStale = false
+        slide = SlideFollow.at(sections, position: run.position)
+    }
+
+    /// Watch the slide keys only while the option is on, the window shows and the script has slide headings. A global monitor sees only
+    /// other apps' keys and cannot block them (it needs the Accessibility permission Perch already has).
+    private func syncSlideMonitor() {
+        let wanted = settings.followSlides && isShowing && sections.contains { SlideFollow.number($0.title) != nil }
+        if wanted { countFromPosition() }
+        if wanted, slideMonitor == nil {
+            slide = SlideFollow.at(sections, position: run.position)
+            slideMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard event.modifierFlags.isDisjoint(with: [.command, .control, .option]) else { return }
+                switch event.keyCode {
+                case 121, 124, 125: self?.followSlide(1)          // Page Down, Right, Down
+                case 116, 123, 126: self?.followSlide(-1)         // Page Up, Left, Up
+                default: break
+                }
+            }
+        } else if !wanted, let monitor = slideMonitor {
+            NSEvent.removeMonitor(monitor)
+            slideMonitor = nil
+        }
+    }
+
+    private func followSlide(_ delta: Int) {
+        countFromPosition()
+        let next = SlideFollow.step(slide: slide, delta: delta)
+        guard next != slide else { return }
+        slide = next
+        if let word = SlideFollow.word(sections, slide: next) { seek(Double(word)) }
     }
 
     // MARK: Moving
@@ -794,6 +838,7 @@ final class TeleprompterService {
         let gliding = voiceTarget != nil && run.isRunning && run.mode == .voice
         let moving = isShowing && (countdownStart != nil || (run.isRunning && run.mode == .pace) || gliding)
         driver.setRunning(moving)
+        syncSlideMonitor()
         publishState()
         let runningNow = isRunning
         if runningNow != lastRunning {
@@ -1049,7 +1094,11 @@ final class TeleprompterService {
         case .faster: faster()
         case .close: hide()
         case .mode(let m): setMode(m)
-        case .section(let i): if sections.indices.contains(i) { seek(Double(sections[i].word)) }
+        case .section(let i):
+            if sections.indices.contains(i) {
+                seek(Double(sections[i].word))
+                slide = SlideFollow.chosen(sections, position: run.position)
+            }
         case .nudge(let words): nudge(words)
         case .top: startFromTop()
         case .end: goToEnd()

@@ -489,6 +489,9 @@ internal sealed class TeleprompterWindow : Window
                         Margin = new Thickness(0, settings.FontSize * 0.4, 0, settings.FontSize * 0.2),
                     });
                     break;
+                case ScriptBlock.Direction d when Cues.Kind(d.Text) is { } cue:
+                    scriptPanel.Children.Add(Badge(cue, d.Text));
+                    break;
                 case ScriptBlock.Direction d:
                     scriptPanel.Children.Add(new TextBlock
                     {
@@ -521,6 +524,26 @@ internal sealed class TeleprompterWindow : Window
             }
         }
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { RebuildLineMap(); ScrollTo(lastPosition); });
+    }
+
+    private FrameworkElement Badge(CueKind cue, string text)
+    {
+        var colour = cue switch
+        {
+            CueKind.Pause => Color.FromRgb(0xF5, 0xA6, 0x23),
+            CueKind.Demo => Color.FromRgb(0xB3, 0x7F, 0xEB),
+            _ => Color.FromRgb(0x4A, 0xA8, 0xFF),
+        };
+        var size = Math.Max(14, settings.FontSize * 0.5);
+        return new Border
+        {
+            Background = new SolidColorBrush(colour),
+            CornerRadius = new CornerRadius(size),
+            Padding = new Thickness(size * 0.7, size * 0.15, size * 0.7, size * 0.2),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 4, 0, settings.FontSize * 0.3),
+            Child = new TextBlock { Text = text.ToUpperInvariant(), Foreground = Brushes.Black, FontSize = size, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap },
+        };
     }
 
     private void RebuildLineMap()

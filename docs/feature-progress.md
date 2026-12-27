@@ -13,22 +13,26 @@ Read this first in a new session. One feature at a time, each with its own minor
 | E part 1: live annotation | 2.20.0 | `docs/live-draw.md` |
 | E part 2: live zoom that shows in shares | 2.21.0 | Windows: the magnifier lens drawn by the Magnification control (`Overlay/ShareableLens.cs`). Full-screen transform does **not** show in shares. |
 | F cover boxes and privacy curtain | 2.22.0 | `docs/screen-cover.md`. Solid boxes only; tied to Scenes; boxes kept per computer. |
+| G Teleprompter v2 | 2.23.0 | `docs/teleprompter.md`. Slides are followed by counting clicks. |
 
 ## Next
 
 * Possibly: a full-screen cursor-following zoom with the same control, if still wanted. The spotlight and cursor ring are also hidden from shares; ask whether to change that.
-* G Teleprompter v2, H push-to-talk and push-to-mute, I input extras, J quality of life, K Stream Deck and Raycast, L `perch mcp`, M opt-in update check. Versions follow on from 2.23.0.
+* **M in-app updater comes next (2.24.0)**, moved up at the user's request. It only finds published releases.
+* Then H push-to-talk and push-to-mute, I input extras, J quality of life, K Stream Deck and Raycast, L `perch mcp`. Versions follow on from 2.24.0.
 
 ## Not built on a Mac
 
 No Mac is available, so none of this has been compiled or its Swift tests run:
 
 * All Mac changes from 2.18.1 to 2.19.1 (2.16.0 to 2.18.0 were probably never tested there either).
+* 2.23.0: `RemapperCore/Teleprompter/SlideFollow.swift`, the follow-slides monitor and badge drawing in the teleprompter, its setting and page row, the Home tile and `SlideFollowTests.swift`.
 * 2.22.0: `RemapperCore/ScreenCover.swift`, `ZoomTools/CoverService.swift`, its wiring, the Scenes field and `ScreenCoverTests.swift`.
 * 2.20.0: `RemapperCore/LiveDraw.swift`, `ZoomTools/LiveDrawOverlay.swift`, the live-draw wiring (service, hot keys, menu panel, page, actions, automation), `LiveDrawTests.swift`. Not added: an Apple Shortcuts intent for live draw.
 
 ## Unverified by hand
 
+* 2.23.0: following a real slideshow or clicker, the Home tile and the settings row.
 * 2.22.0: the Windows cover windows were checked on their own on two displays (click-through, curtain blocks clicks, editor saves). Not tried: drawing boxes with a real mouse, shortcuts, tray, page, Scenes, or what a viewer sees in a call.
 * 2.21.0 lens: checked in a Google Meet call on Windows. The viewer saw it follow the pointer, the hidden teleprompter stayed out of it, and it faded out (a little steppy in Meet). Run from a test harness, not the installed app. Not tried: Teams or Zoom, two monitors, other lens shapes, the ring lens.
 * Live draw (`docs/live-draw.md`, Not yet tried by hand).

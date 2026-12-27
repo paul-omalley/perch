@@ -280,12 +280,14 @@ internal sealed class TeleprompterService : IDisposable
         if (wordCount <= 0) return;
         var stops = sections.Select(s => s.Word).Where(w => w < wordCount).Distinct().OrderBy(w => w).ToList();
         Seek(ScriptNavigation.Target(run.Position, stops, steps, wordCount));
+        slide = SlideFollow.Chosen(sections, run.Position);       // jumping by section also corrects the slide count
     }
 
     public void StartFromTop()
     {
         if (wordCount <= 0) return;
         Seek(TeleprompterRun.Top);
+        slide = SlideFollow.At(sections, run.Position);
     }
 
     public void GoToEnd()
@@ -619,6 +621,7 @@ internal sealed class TeleprompterService : IDisposable
         sentenceStops = built.SentenceStops;
         paragraphStops = built.ParagraphStops;
         sections = built.Sections;
+        slideStale = true;       // the caller sets the position after this
         run.Seek(run.Position, wordCount);
         voiceTarget = null;
         ApplyVoiceCommand(voice.Load(spokenWords, (int)run.Position));
@@ -683,6 +686,7 @@ internal sealed class TeleprompterService : IDisposable
         var gliding = voiceTarget != null && run.IsRunning && run.Mode == TeleprompterMode.Voice;
         var moving = IsShowing && (countdownStart != null || (run.IsRunning && run.Mode == TeleprompterMode.Pace) || gliding);
         SetRendering(moving);
+        SyncSlideHook();
 
         if (window != null)
         {
@@ -890,6 +894,46 @@ internal sealed class TeleprompterService : IDisposable
         return w;
     }
 
+    // MARK: Following slides
+
+    private SlideKeyHook? slideHook;
+    private int slide = 1;
+    private bool slideStale;
+
+    private void CountFromPosition()
+    {
+        if (!slideStale) return;
+        slideStale = false;
+        slide = SlideFollow.At(sections, run.Position);
+    }
+
+    /// <summary>Watch the slide keys only while the option is on, the window shows and the script has slide headings.</summary>
+    private void SyncSlideHook()
+    {
+        var wanted = !disposed && settings.FollowSlides && IsShowing && sections.Any(s => SlideFollow.Number(s.Title) != null);
+        if (wanted) CountFromPosition();
+        if (wanted && slideHook == null)
+        {
+            slide = SlideFollow.At(sections, run.Position);
+            slideHook = new SlideKeyHook(ui, FollowSlide);
+        }
+        else if (!wanted && slideHook != null)
+        {
+            slideHook.Dispose();
+            slideHook = null;
+        }
+    }
+
+    private void FollowSlide(int delta)
+    {
+        if (slideHook == null) return;
+        CountFromPosition();
+        var next = SlideFollow.Step(slide, delta);
+        if (next == slide) return;
+        slide = next;
+        if (SlideFollow.Word(sections, next) is { } word) Seek(word);
+    }
+
     private void HandleShortcut(string name)
     {
         switch (name)
@@ -914,7 +958,10 @@ internal sealed class TeleprompterService : IDisposable
             case TeleprompterUiAction.Faster: Faster(); break;
             case TeleprompterUiAction.Close: Hide(); break;
             case TeleprompterUiAction.SetMode m: SetMode(m.Mode); break;
-            case TeleprompterUiAction.JumpSection s when s.Index >= 0 && s.Index < sections.Count: Seek(sections[s.Index].Word); break;
+            case TeleprompterUiAction.JumpSection s when s.Index >= 0 && s.Index < sections.Count:
+                Seek(sections[s.Index].Word);
+                slide = SlideFollow.Chosen(sections, run.Position);
+                break;
             case TeleprompterUiAction.Nudge n: Nudge(n.Words); break;
             case TeleprompterUiAction.Top: StartFromTop(); break;
             case TeleprompterUiAction.End: GoToEnd(); break;
@@ -938,6 +985,8 @@ internal sealed class TeleprompterService : IDisposable
 
     public void Dispose()
     {
+        slideHook?.Dispose();
+        slideHook = null;
         if (disposed) return;
         disposed = true;
         reloads.Invalidate();

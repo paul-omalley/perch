@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml;
 
 namespace Perch.Pointer.Core.Teleprompter;
@@ -124,7 +125,8 @@ public static class TextExtraction
         byte[] presentationXml,
         byte[] presentationRels,
         IReadOnlyDictionary<string, byte[]> notesByPath,
-        IReadOnlyDictionary<string, byte[]> slideRelsByPath)
+        IReadOnlyDictionary<string, byte[]> slideRelsByPath,
+        IReadOnlyDictionary<string, byte[]>? slidesByPath = null)
     {
         if (presentationXml.Length == 0 || presentationRels.Length == 0) return new();
         var order = ReadSlideIds(presentationXml);
@@ -136,9 +138,12 @@ public static class TextExtraction
             if (!rel.IsExternal) targetById[rel.Id] = Resolve(rel.Target, "ppt");
 
         var result = new List<(int Slide, string Notes)>();
+        var number = 0;       // the place in the slideshow, which skips hidden slides
         for (var i = 0; i < order.Count; i++)
         {
-            if (!targetById.TryGetValue(order[i], out var slidePath)) continue;
+            if (!targetById.TryGetValue(order[i], out var slidePath)) { number++; continue; }
+            var hidden = slidesByPath != null && Lookup(slidesByPath, slidePath) is { } xml && IsHidden(xml);
+            if (!hidden) number++;
             var relsData = Lookup(slideRelsByPath, RelsPath(slidePath));
             var slideRels = relsData != null ? ReadRels(relsData) : null;
             var notesRel = slideRels?.FirstOrDefault(r => r.Type.EndsWith("/notesSlide", StringComparison.Ordinal) && !r.IsExternal);
@@ -146,10 +151,13 @@ public static class TextExtraction
             var notesData = Lookup(notesByPath, Resolve(notesRel.Target, DirectoryOf(slidePath)));
             if (notesData == null) continue;
             var body = NotesBody(notesData);
-            if (body != null) result.Add((i + 1, body));
+            if (body != null) result.Add((hidden ? 0 : number, body));
         }
         return result;
     }
+
+    private static bool IsHidden(byte[] slideXml) =>
+        Regex.IsMatch(Encoding.UTF8.GetString(slideXml, 0, Math.Min(slideXml.Length, 2000)), "<p:sld\\b[^>]*\\sshow=\"(0|false)\"");
 
     public static List<(int Slide, string Notes)> DeckNotesList(string html)
     {
@@ -503,5 +511,5 @@ public static class TextExtraction
 public static class ImportAssembler
 {
     public static string RawFromSlides(IEnumerable<(int Slide, string Notes)> slides) =>
-        string.Join("\n\n", slides.Select(s => $"# Slide {s.Slide}\n\n{s.Notes}"));
+        string.Join("\n\n", slides.Select(s => (s.Slide == 0 ? "# Hidden slide" : $"# Slide {s.Slide}") + $"\n\n{s.Notes}"));
 }

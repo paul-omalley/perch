@@ -31,7 +31,8 @@ public enum TextExtraction {
         presentationXML: Data,
         presentationRels: Data,
         notesByPath: [String: Data],
-        slideRelsByPath: [String: Data]
+        slideRelsByPath: [String: Data],
+        slidesByPath: [String: Data] = [:]
     ) -> [(slide: Int, notes: String)] {
         guard !presentationXML.isEmpty, !presentationRels.isEmpty else { return [] }
 
@@ -46,17 +47,25 @@ public enum TextExtraction {
         }
 
         var result: [(slide: Int, notes: String)] = []
-        for (offset, rid) in order.relationshipIDs.enumerated() {
-            guard let slidePath = targetByID[rid],
-                  let slideRelsData = lookup(slideRelsByPath, relsPath(forPart: slidePath)),
+        var number = 0       // the place in the slideshow, which skips hidden slides
+        for rid in order.relationshipIDs {
+            guard let slidePath = targetByID[rid] else { number += 1; continue }
+            let hidden = lookup(slidesByPath, slidePath).map(isHidden) ?? false
+            if !hidden { number += 1 }
+            guard let slideRelsData = lookup(slideRelsByPath, relsPath(forPart: slidePath)),
                   let slideRels = parsedRels(slideRelsData),
                   let notesRel = slideRels.relationships.first(where: { $0.type.hasSuffix("/notesSlide") && !$0.isExternal }),
                   let notesData = lookup(notesByPath, resolve(notesRel.target, relativeTo: directory(of: slidePath))),
                   let notes = notesBody(notesData)
             else { continue }
-            result.append((slide: offset + 1, notes: notes))
+            result.append((slide: hidden ? 0 : number, notes: notes))
         }
         return result
+    }
+
+    private static func isHidden(_ slideXML: Data) -> Bool {
+        String(decoding: slideXML.prefix(2000), as: UTF8.self)
+            .range(of: "<p:sld\\b[^>]*\\sshow=\"(0|false)\"", options: .regularExpression) != nil
     }
 
     private static func parsedRels(_ data: Data) -> RelsHandler? {
@@ -477,7 +486,7 @@ public enum ImportAssembler {
     /// A Markdown heading `# Slide N`, a blank line, then that slide's notes; slides separated by a blank line.
     public static func raw(fromSlides: [(slide: Int, notes: String)]) -> String {
         fromSlides
-            .map { "# Slide \($0.slide)\n\n\($0.notes)" }
+            .map { ($0.slide == 0 ? "# Hidden slide" : "# Slide \($0.slide)") + "\n\n\($0.notes)" }
             .joined(separator: "\n\n")
     }
 }
