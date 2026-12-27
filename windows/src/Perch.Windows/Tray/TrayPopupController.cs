@@ -698,6 +698,20 @@ internal sealed class TrayPopupController : IDisposable
             },
             new()
             {
+                Id = "zoom.live", Title = "Live draw", Icon = SymbolRegular.Pen24, Kind = TrayPanelRowKind.Toggle,
+                Checked = Perch.Pointer.PointerFeature.LiveDrawState != LiveDrawMode.Off,
+                ShortcutHint = MacKeyMap.Describe(settings.LiveKeyCode, settings.LiveModifiers),
+                StartsAfterClosing = true, OnActivate = () => Report(Perch.Pointer.PointerFeature.ToggleLiveDraw()),
+            },
+            new()
+            {
+                Id = "zoom.through", Title = Perch.Pointer.PointerFeature.LiveDrawState == LiveDrawMode.ClickThrough ? "Live draw: draw again" : "Live draw: click through",
+                Icon = SymbolRegular.Pen24, Kind = TrayPanelRowKind.Action,
+                ShortcutHint = MacKeyMap.Describe(settings.LiveThroughKeyCode, settings.LiveThroughModifiers),
+                StartsAfterClosing = true, OnActivate = () => Report(Perch.Pointer.PointerFeature.ToggleLiveDrawThrough()),
+            },
+            new()
+            {
                 Id = "zoom.break", Title = breakOn ? "End the break timer" : $"Start a break ({settings.BreakMinutes} minutes)", Icon = SymbolRegular.Timer24, Kind = TrayPanelRowKind.Toggle,
                 Checked = breakOn,
                 ShortcutHint = MacKeyMap.Describe(settings.BreakKeyCode, settings.BreakModifiers),

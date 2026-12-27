@@ -102,6 +102,8 @@ public static class WindowsTable
         ["toggleAlwaysOnTop"] = No("Always On Top is provided by the Pointer feature"),
         ["zoomStill"] = No("Zoom and Draw is provided by the Pointer feature"),
         ["zoomDraw"] = No("Zoom and Draw is provided by the Pointer feature"),
+        ["liveDraw"] = No("Zoom and Draw is provided by the Pointer feature"),
+        ["liveDrawThrough"] = No("Zoom and Draw is provided by the Pointer feature"),
         ["breakTimer"] = No("The break timer is provided by the Pointer feature"),
 
         // System

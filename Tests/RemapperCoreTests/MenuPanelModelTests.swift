@@ -133,6 +133,8 @@ struct MenuPanelModelTests {
                                       "scenes", "scenes.none", "scenes.create", "scenes.edit", "scenes.exit",
                                       // Talk Timer (2026-12-22) came after the old menu.
                                       "talkTimer", "talkTimer.status", "talkTimer.pause", "talkTimer.resume", "talkTimer.add1", "talkTimer.add5", "talkTimer.sub1", "talkTimer.stop", "talkTimer.start", "talkTimer.settings",
+                                      // Live draw (2.20.0) came after the old menu.
+                                      "zoom.live", "zoom.through",
                                       // Desk KVM (2026-12-23) came after the old menu.
                                       "deskKvm", "deskKvm.none", "deskKvm.settings", "deskKvm.brightness.100", "deskKvm.brightness.75", "deskKvm.brightness.50", "deskKvm.brightness.25"]
         + ["5", "10", "15", "20", "30", "45", "60"].map { "talkTimer.preset." + $0 }

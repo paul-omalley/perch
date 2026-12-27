@@ -1738,6 +1738,52 @@ public enum CliTableData {
  },
  {
   "area": "core",
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "draw",
+   "live"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "draw.live"
+   }
+  },
+  "summary": "Live draw over the running apps (or end it)",
+  "tier": "safe"
+ },
+ {
+  "area": "core",
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "draw",
+   "through"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "draw.through"
+   }
+  },
+  "summary": "Live draw: switch drawing and click-through",
+  "tier": "safe"
+ },
+ {
+  "area": "core",
   "path": [
    "break"
   ],

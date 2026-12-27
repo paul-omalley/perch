@@ -125,6 +125,8 @@ public static partial class MacCatalog
         new("toggleKeystrokes", "Turn Keystrokes (key caps and keyboard sounds) on or off", CatalogCategory.Tools, Spec.System("toggleKeystrokes")),
         new("zoomStill", "Zoom the screen (a still picture you can pan, zoom and draw on)", CatalogCategory.Tools, Spec.System("zoomStill")),
         new("zoomDraw", "Draw on the screen", CatalogCategory.Tools, Spec.System("zoomDraw")),
+        new("liveDraw", "Live draw over the running apps", CatalogCategory.Tools, Spec.System("liveDraw")),
+        new("liveDrawThrough", "Live draw: draw or click through", CatalogCategory.Tools, Spec.System("liveDrawThrough")),
         new("breakTimer", "Start or end a break timer", CatalogCategory.Tools, Spec.System("breakTimer")),
         new("teleprompterToggle", "Show or hide the teleprompter", CatalogCategory.Tools, Spec.System("teleprompterToggle")),
         new("teleprompterPlayPause", "Play or pause the teleprompter", CatalogCategory.Tools, Spec.System("teleprompterPlayPause")),

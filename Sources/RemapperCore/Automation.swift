@@ -105,6 +105,8 @@ public enum Automation {
         list.append(AutomationCommandInfo(id: "mouse-jump.show", title: "Show Mouse Jump", safety: .safe, summary: "Show the map of your displays to jump the pointer"))
         list.append(AutomationCommandInfo(id: "zoom.show", title: "Zoom the screen", safety: .safe, summary: "Freeze the display under the pointer and zoom in on it (or leave, if it is showing)"))
         list.append(AutomationCommandInfo(id: "draw.show", title: "Draw on the screen", safety: .safe, summary: "Freeze the display under the pointer and draw on it (or leave, if it is showing)"))
+        list.append(AutomationCommandInfo(id: "draw.live", title: "Live draw", safety: .safe, summary: "Draw over the running apps on the pointer's display (or end it)"))
+        list.append(AutomationCommandInfo(id: "draw.through", title: "Live draw: draw or click through", safety: .safe, summary: "Switch live draw between drawing and clicking through (starts it when it is off)"))
         list.append(AutomationCommandInfo(id: "break.start", title: "Start a break timer", safety: .safe, args: ["minutes"], summary: "Show a full-screen countdown on the pointer's display (minutes is 1 to 180; the setting is used without it)"))
         list.append(AutomationCommandInfo(id: "break.stop", title: "End the break timer", safety: .safe, summary: "End the break timer"))
         // The teleprompter (docs/teleprompter.md). Loading reads a file or takes text, so it is guarded; the rest only move what is open.

@@ -195,6 +195,8 @@ public static class Automation
         list.Add(new("mouse-jump.show", "Show Mouse Jump", AutomationSafety.Safe, Array.Empty<string>(), "Show the map of your displays to jump the pointer"));
         list.Add(new("zoom.show", "Show a still zoom", AutomationSafety.Safe, Array.Empty<string>(), "Freeze the display the pointer is on and zoom into it (Esc leaves)"));
         list.Add(new("draw.show", "Draw on the screen", AutomationSafety.Safe, Array.Empty<string>(), "Freeze the display the pointer is on and draw on it (Esc leaves)"));
+        list.Add(new("draw.live", "Live draw", AutomationSafety.Safe, Array.Empty<string>(), "Draw over the running apps on the pointer's display (or end it)"));
+        list.Add(new("draw.through", "Live draw: draw or click through", AutomationSafety.Safe, Array.Empty<string>(), "Switch live draw between drawing and clicking through (starts it when it is off)"));
         list.Add(new("break.start", "Start a break timer", AutomationSafety.Safe, new[] { "minutes" }, "Show a full-screen countdown for a break (minutes, 1 to 180; the setting's default when left out)"));
         list.Add(new("break.stop", "End the break timer", AutomationSafety.Safe, Array.Empty<string>(), "End the break countdown"));
         list.Add(new("teleprompter.show", "Show the teleprompter", AutomationSafety.Safe, Array.Empty<string>(), "Shows the teleprompter on the pointer's display, with the last script if none is open."));

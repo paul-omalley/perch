@@ -1732,6 +1732,52 @@
   },
   {
     "path": [
+      "draw",
+      "live"
+    ],
+    "summary": "Live draw over the running apps (or end it)",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "draw.live"
+      }
+    },
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "draw",
+      "through"
+    ],
+    "summary": "Live draw: switch drawing and click-through",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "draw.through"
+      }
+    },
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
       "break"
     ],
     "summary": "Break timer: a full-screen countdown",

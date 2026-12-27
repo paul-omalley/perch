@@ -3965,6 +3965,156 @@ public static class SettingsTableData
   "type": "list"
  },
  {
+  "default": null,
+  "description": "The key code of the shortcut that starts live draw (a macOS virtual key code, 0 to 255). Empty means no shortcut.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "key": "zoomTools.liveKeyCode",
+  "max": 255,
+  "min": 0,
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "zoomTools",
+  "step": 1,
+  "tier": "guarded",
+  "title": "Live draw shortcut key",
+  "type": "int"
+ },
+ {
+  "default": [],
+  "description": "The modifier keys held with the shortcut that starts live draw: control, option, command, shift.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "enum": [
+   {
+    "value": "control"
+   },
+   {
+    "value": "option"
+   },
+   {
+    "value": "command"
+   },
+   {
+    "value": "shift"
+   }
+  ],
+  "itemType": "enum",
+  "key": "zoomTools.liveModifiers",
+  "maxItems": 4,
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "zoomTools",
+  "tier": "guarded",
+  "title": "Live draw shortcut modifiers",
+  "type": "list"
+ },
+ {
+  "default": null,
+  "description": "The key code of the shortcut that switches live draw click-through (a macOS virtual key code, 0 to 255). Empty means no shortcut.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "key": "zoomTools.liveThroughKeyCode",
+  "max": 255,
+  "min": 0,
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "zoomTools",
+  "step": 1,
+  "tier": "guarded",
+  "title": "Live draw click-through shortcut key",
+  "type": "int"
+ },
+ {
+  "default": [],
+  "description": "The modifier keys held with the shortcut that switches live draw click-through: control, option, command, shift.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "enum": [
+   {
+    "value": "control"
+   },
+   {
+    "value": "option"
+   },
+   {
+    "value": "command"
+   },
+   {
+    "value": "shift"
+   }
+  ],
+  "itemType": "enum",
+  "key": "zoomTools.liveThroughModifiers",
+  "maxItems": 4,
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "zoomTools",
+  "tier": "guarded",
+  "title": "Live draw click-through shortcut modifiers",
+  "type": "list"
+ },
+ {
+  "default": false,
+  "description": "Whether live draw starts with laser ink, which fades away by itself.",
+  "key": "zoomTools.liveLaser",
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "zoomTools",
+  "tier": "safe",
+  "title": "Start with laser ink",
+  "type": "bool"
+ },
+ {
+  "default": 2.5,
+  "description": "How long a laser stroke stays, from 1.5 to 4 seconds.",
+  "key": "zoomTools.laserSeconds",
+  "max": 4,
+  "min": 1.5,
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "zoomTools",
+  "step": 0.5,
+  "tier": "safe",
+  "title": "Laser ink lasts",
+  "type": "number",
+  "unit": "s"
+ },
+ {
   "default": 2,
   "description": "The level a still zoom opens at, from 1.25 to 8 times.",
   "key": "zoomTools.zoomStartLevel",

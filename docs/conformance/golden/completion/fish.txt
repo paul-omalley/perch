@@ -111,6 +111,8 @@ complete -c perch -n '__fish_seen_subcommand_from spotlight; and not __fish_seen
 complete -c perch -n '__fish_seen_subcommand_from mouse-jump; and not __fish_seen_subcommand_from show' -a 'show' -d 'Show the Mouse Jump map'
 complete -c perch -n '__fish_seen_subcommand_from zoom; and not __fish_seen_subcommand_from show' -a 'show' -d 'Zoom the pointer\'s display (or leave)'
 complete -c perch -n '__fish_seen_subcommand_from draw; and not __fish_seen_subcommand_from show' -a 'show' -d 'Draw on the pointer\'s display (or leave)'
+complete -c perch -n '__fish_seen_subcommand_from draw; and not __fish_seen_subcommand_from live' -a 'live' -d 'Live draw over the running apps (or end it)'
+complete -c perch -n '__fish_seen_subcommand_from draw; and not __fish_seen_subcommand_from through' -a 'through' -d 'Live draw: switch drawing and click-through'
 complete -c perch -n '__fish_seen_subcommand_from break; and not __fish_seen_subcommand_from start' -a 'start' -d 'Start a break timer'
 complete -c perch -n '__fish_seen_subcommand_from break; and not __fish_seen_subcommand_from stop' -a 'stop' -d 'End the break timer'
 complete -c perch -n '__fish_seen_subcommand_from teleprompter; and not __fish_seen_subcommand_from show' -a 'show' -d 'Show the teleprompter'

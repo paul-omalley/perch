@@ -119,6 +119,7 @@ public enum SearchCatalog {
         // Zoom and Draw
         setting("zoom.shortcuts", "Zoom, Draw and break timer shortcuts", "plus.magnifyingglass", .page("zoomDraw"), [presenting, "Zoom and Draw"], ["hotkey", "keys"]),
         setting("zoom.start", "Zoom start level", "plus.magnifyingglass", .page("zoomDraw"), [presenting, "Zoom and Draw", "Zoom"], ["magnification", "start at"]),
+        setting("draw.live", "Live draw and laser ink", "pencil.tip", .page("zoomDraw"), [presenting, "Zoom and Draw", "Live draw"], ["annotate", "laser", "step stamps", "click through"]),
         setting("draw.colour", "Pen colour", "pencil.tip", .page("zoomDraw"), [presenting, "Zoom and Draw", "Draw"], ["color", "ink"]),
         setting("draw.width", "Pen width", "pencil.tip", .page("zoomDraw"), [presenting, "Zoom and Draw", "Draw"], ["thickness", "ink", "stroke"]),
         setting("break.length", "Break timer length", "timer", .page("zoomDraw"), [presenting, "Zoom and Draw", "Break timer"], ["minutes", "countdown", "pomodoro"]),

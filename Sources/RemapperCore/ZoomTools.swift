@@ -14,6 +14,15 @@ public struct ZoomToolsSettings: Codable, Equatable, Sendable {
     public var breakKeyCode: Int?
     public var breakModifiers: [String]
 
+    /// Live draw: start or end, and switch between drawing and click-through.
+    public var liveKeyCode: Int?
+    public var liveModifiers: [String] = []
+    public var liveThroughKeyCode: Int?
+    public var liveThroughModifiers: [String] = []
+    /// Whether live draw starts with laser ink, which fades after `laserSeconds` (1.5 to 4).
+    public var liveLaser = false
+    public var laserSeconds = 2.5
+
     /// The level a still zoom opens at (1.25 to 8).
     public var zoomStartLevel: Double
     /// Glide between levels instead of jumping.
@@ -67,6 +76,9 @@ public struct ZoomToolsSettings: Codable, Equatable, Sendable {
         zoomKeyCode = optionalInt(.zoomKeyCode); zoomModifiers = get(.zoomModifiers, d.zoomModifiers)
         drawKeyCode = optionalInt(.drawKeyCode); drawModifiers = get(.drawModifiers, d.drawModifiers)
         breakKeyCode = optionalInt(.breakKeyCode); breakModifiers = get(.breakModifiers, d.breakModifiers)
+        liveKeyCode = optionalInt(.liveKeyCode); liveModifiers = get(.liveModifiers, d.liveModifiers)
+        liveThroughKeyCode = optionalInt(.liveThroughKeyCode); liveThroughModifiers = get(.liveThroughModifiers, d.liveThroughModifiers)
+        liveLaser = get(.liveLaser, d.liveLaser); laserSeconds = get(.laserSeconds, d.laserSeconds)
         zoomStartLevel = get(.zoomStartLevel, d.zoomStartLevel); zoomAnimates = get(.zoomAnimates, d.zoomAnimates)
         penColor = get(.penColor, d.penColor); penWidth = get(.penWidth, d.penWidth)
         highlighterOpacity = get(.highlighterOpacity, d.highlighterOpacity); textSize = get(.textSize, d.textSize)
@@ -85,6 +97,9 @@ public struct ZoomToolsSettings: Codable, Equatable, Sendable {
         s.zoomModifiers = WindowToolsSettings.cleanModifiers(zoomModifiers)
         s.drawModifiers = WindowToolsSettings.cleanModifiers(drawModifiers)
         s.breakModifiers = WindowToolsSettings.cleanModifiers(breakModifiers)
+        s.liveModifiers = WindowToolsSettings.cleanModifiers(liveModifiers)
+        s.liveThroughModifiers = WindowToolsSettings.cleanModifiers(liveThroughModifiers)
+        s.laserSeconds = number(laserSeconds, LiveInk.laserRange.lowerBound, LiveInk.laserRange.upperBound, 2.5)
         s.zoomStartLevel = number(zoomStartLevel, ZoomMath.minStartLevel, ZoomMath.maxLevel, 2)
         s.penColor = colour(penColor, Self.defaultPenColor)
         s.penWidth = number(penWidth, DrawingBoard.widthRange.lowerBound, DrawingBoard.widthRange.upperBound, 4)

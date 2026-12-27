@@ -1,0 +1,35 @@
+# Feature progress (the E to M list)
+
+Read this first in a new session. One feature at a time, each with its own minor version, branch and PR, merged before the next starts.
+
+## Done
+
+| Feature | Version | Notes |
+|:--|:--|:--|
+| A Reversible Scenes | 2.16.0 | |
+| B Talk Timer | 2.17.0 | |
+| C Desk KVM | 2.18.0 | |
+| D Hold-to-peek cheat sheet | 2.19.0 | fixes in 2.19.1 |
+| E part 1: live annotation | 2.20.0 | `docs/live-draw.md` |
+
+## Next
+
+* E part 2: live cursor-following zoom you can click and type in, 2.21.0. Windows: Magnification API (`MagSetFullscreenTransform`); check early that it shows in a Teams or Zoom share. Mac: live screen capture in a click-through window, written even though it cannot be compiled here.
+* F redaction and privacy curtain, G Teleprompter v2, H push-to-talk and push-to-mute, I input extras, J quality of life, K Stream Deck and Raycast, L `perch mcp`, M opt-in update check. Versions follow on from 2.21.0.
+
+## Not built on a Mac
+
+No Mac is available, so none of this has been compiled or its Swift tests run:
+
+* All Mac changes from 2.18.1 to 2.19.1 (2.16.0 to 2.18.0 were probably never tested there either).
+* 2.20.0: `RemapperCore/LiveDraw.swift`, `ZoomTools/LiveDrawOverlay.swift`, the live-draw wiring (service, hot keys, menu panel, page, actions, automation), `LiveDrawTests.swift`. Not added: an Apple Shortcuts intent for live draw.
+
+## Unverified by hand
+
+* Live draw (`docs/live-draw.md`, Not yet tried by hand).
+* D and earlier: see each feature's own doc.
+
+## Working notes (Windows PC)
+
+* .NET 8 SDK, `gh`, Node and `jq` are installed. The repo has `core.autocrlf=false`; generated files and golden help must stay LF (the Python generators write CRLF on Windows, so strip it).
+* After adding a command: `python tools/gen_automation_tables.py --golden --perch <windows perch.exe>`, `python tools/gen_settings_tables.py`, `python windows/tools/gen_catalog.py`.
