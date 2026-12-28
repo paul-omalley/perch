@@ -180,6 +180,8 @@ public sealed partial class CliRun
         var denied = parsed.Options.TryGetValue("deny", out var d) && d?.GetValue<string>() is { } list ? list.Split(',') : Array.Empty<string>();
         var readOnly = parsed.Options.TryGetValue("read-only", out var r) && r?.GetValue<bool>() == true;
         var server = new McpServer(McpSend, table, options.ToolVersion ?? typeof(McpServer).Assembly.GetName().Version?.ToString(3) ?? ApiVersion, denied, readOnly);
+        if (flags.DryRun) { error.WriteLine("perch: mcp has no --dry-run; use --read-only."); return CliExit.Usage; }
+        if (server.UnknownDenials.Count > 0) { error.WriteLine($"perch: --deny names no tool or command: {string.Join(", ", server.UnknownDenials)} (separate entries with commas)."); return CliExit.Usage; }
         await server.RunAsync(options.Input ?? Console.In, output, ct).ConfigureAwait(false);
         return CliExit.Ok;
     }
@@ -193,14 +195,14 @@ public sealed partial class CliRun
             var connected = await client.ConnectAsync(flags.Launch, token).ConfigureAwait(false);
             if (connected.Link == null) return No("not-running", "Perch is not running, or automation is switched off in its Settings.");
             if (connected.Link.IsOld) return No("unsupported-on-platform", "This Perch is older than the perch tool: update Perch.");
-            var reply = await client.SendAsync(new HttpMethod(method), path, body, token, TimeSpan.FromSeconds(120)).ConfigureAwait(false);
+            var reply = await client.SendAsync(new HttpMethod(method), path, body, token, flags.Timeout ?? TimeSpan.FromSeconds(120)).ConfigureAwait(false);
             if (reply.Json is not JsonObject env) return No("internal", $"Perch sent a reply this tool cannot read (status {reply.Status}).");
             var ok = env["ok"]?.GetValue<bool>() == true;
             return new McpReply(ok, env[ok ? "data" : "error"]?.DeepClone());
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException && !token.IsCancellationRequested)
         {
-            return No("not-running", e is TaskCanceledException ? "Perch did not answer in time." : "Perch did not answer.");
+            return e is TaskCanceledException ? No("timeout", "Perch did not answer in time; the change may still be happening.") : No("not-running", "Perch did not answer.");
         }
     }
 

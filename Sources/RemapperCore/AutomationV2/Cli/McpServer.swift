@@ -13,7 +13,7 @@ public struct McpReply {
 public struct McpServer {
     public static let protocolVersion = "2025-06-18"
     static let knownVersions = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"]
-    static let readOnlyCommands: Set<String> = ["audio.list", "setting.get"]
+    static let readOnlyCommands: Set<String> = ["audio.list", "desk-kvm.read", "setting.get"]
 
     struct Tool { var name, description: String; var schema: JSONValue; var readOnly, destructive: Bool; var command: String? }
 
@@ -21,6 +21,8 @@ public struct McpServer {
     let table: CliTable
     let version: String
     let tools: [Tool]
+    /// Entries of --deny that match no tool or command.
+    public let unknownDenials: [String]
 
     public init(table: CliTable = .standard, version: String, deny: [String] = [], readOnly: Bool = false,
                 call: @escaping (_ method: String, _ path: String, _ body: JSONValue?) -> McpReply) {
@@ -30,7 +32,10 @@ public struct McpServer {
             guard let name = name?.lowercased() else { return false }
             return pattern.hasSuffix("*") ? name.hasPrefix(String(pattern.dropLast())) : name == pattern
         }
-        tools = Self.allTools().filter { t in (!readOnly || t.readOnly) && !denied.contains { matches($0, t.name) || matches($0, t.command) } }
+        let all = Self.allTools()
+        func hits(_ pattern: String, _ t: Tool) -> Bool { matches(pattern, t.name) || matches(pattern, t.command) }
+        unknownDenials = denied.filter { p in !all.contains { hits(p, $0) } }
+        tools = all.filter { t in (!readOnly || t.readOnly) && !denied.contains { hits($0, t) } }
     }
 
     public static func toolName(_ command: String) -> String { command.replacingOccurrences(of: ".", with: "_") }
@@ -60,7 +65,7 @@ public struct McpServer {
                 return (a.name, .object(p), a.required)
             }
             return Tool(name: toolName(d.id), description: "\(d.summary) (\(d.tier.rawValue))", schema: schema(args),
-                        readOnly: readOnlyCommands.contains(d.id), destructive: false, command: d.id)
+                        readOnly: readOnlyCommands.contains(d.id), destructive: d.tier != .safe, command: d.id)
         }
         all.append(Tool(name: "perch_state", description: "What Perch is doing now: which features are on, the active scene, the workspace and macros running.",
                         schema: schema([]), readOnly: true, destructive: false, command: nil))
@@ -161,7 +166,8 @@ public struct McpServer {
     public static func refusal(method: String, path: String) -> String? {
         let raw = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
         var route = raw.removingPercentEncoding ?? raw
-        if !route.hasPrefix("/v2/") || route.contains("..") || route.contains("//") || route.contains("\\") || route.contains("#")
+        let odd = route.split(separator: "/").map(String.init).contains { $0 == "." || $0 == ".." || $0 != $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        if path.contains(where: \.isWhitespace) || odd || !route.hasPrefix("/v2/") || route.contains("..") || route.contains("//") || route.contains("\\") || route.contains("#")
             || route.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) { return "path is a /v2 path, such as /v2/workspaces." }
         while route.hasSuffix("/") { route.removeLast() }
         if route.lowercased() == "/v2/events" { return "The event stream cannot be read this way; use perch_state." }

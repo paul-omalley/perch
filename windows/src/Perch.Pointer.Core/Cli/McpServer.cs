@@ -19,7 +19,7 @@ public sealed class McpServer
 {
     public const string ProtocolVersion = "2025-06-18";
     private static readonly string[] KnownVersions = { "2024-11-05", "2025-03-26", ProtocolVersion, "2025-11-25" };
-    private static readonly string[] ReadOnlyCommands = { "audio.list", "setting.get" };
+    private static readonly string[] ReadOnlyCommands = { "audio.list", "desk-kvm.read", "setting.get" };
 
     private sealed record Tool(string Name, string Description, JsonObject Schema, bool ReadOnly, bool Destructive, string? Command);
 
@@ -36,8 +36,14 @@ public sealed class McpServer
         var denied = (deny ?? Array.Empty<string>()).Select(d => d.Trim()).Where(d => d.Length > 0).ToList();
         bool Matches(string pattern, string? name) => name != null &&
             (pattern.EndsWith('*') ? name.StartsWith(pattern[..^1], StringComparison.OrdinalIgnoreCase) : name.Equals(pattern, StringComparison.OrdinalIgnoreCase));
-        tools = AllTools().Where(t => (!readOnly || t.ReadOnly) && !denied.Any(p => Matches(p, t.Name) || Matches(p, t.Command))).ToList();
+        var all = AllTools().ToList();
+        bool Hits(string pattern, Tool t) => Matches(pattern, t.Name) || Matches(pattern, t.Command);
+        UnknownDenials = denied.Where(p => !all.Any(t => Hits(p, t))).ToList();
+        tools = all.Where(t => (!readOnly || t.ReadOnly) && !denied.Any(p => Hits(p, t))).ToList();
     }
+
+    /// <summary>Entries of --deny that match no tool or command: a mistake, since what was meant to be left out is still there.</summary>
+    public IReadOnlyList<string> UnknownDenials { get; }
 
     public static string ToolName(string command) => command.Replace('.', '_');
 
@@ -75,7 +81,7 @@ public sealed class McpServer
                 if (a.Max != null) p["maximum"] = a.Max;
                 return (a.Name, p, a.Required);
             });
-            yield return new Tool(ToolName(d.Id), $"{d.Summary} ({Tiers.Name(d.Tier)})", Schema(args), ReadOnlyCommands.Contains(d.Id), false, d.Id);
+            yield return new Tool(ToolName(d.Id), $"{d.Summary} ({Tiers.Name(d.Tier)})", Schema(args), ReadOnlyCommands.Contains(d.Id), d.Tier != Tier.Safe, d.Id);
         }
 
         yield return new Tool("perch_state", "What Perch is doing now: which features are on, the active scene, the workspace and macros running.",
@@ -202,8 +208,11 @@ public sealed class McpServer
     /// <summary>Why a path may not be called, or null. Commands are refused here so that denying a command's tool cannot be got round.</summary>
     public static string? Refusal(string method, string path)
     {
-        var route = Uri.UnescapeDataString(path.Split('?', 2)[0]);
-        if (!route.StartsWith("/v2/", StringComparison.Ordinal) || route.Contains("..") || route.Contains("//") || route.Contains('\\') || route.Contains('#') || route.Any(char.IsControl))
+        var raw = path.Split('?', 2)[0];
+        var route = Uri.UnescapeDataString(raw);
+        // Refuse whatever could be tidied into another path before it is matched: spaces, "." and ".." parts.
+        if (path.Any(char.IsWhiteSpace) || route.Split('/').Any(part => part is "." or ".." || part != part.Trim()) ||
+            !route.StartsWith("/v2/", StringComparison.Ordinal) || route.Contains("..") || route.Contains("//") || route.Contains('\\') || route.Contains('#') || route.Any(char.IsControl))
             return "path is a /v2 path, such as /v2/workspaces.";
         route = route.TrimEnd('/');
         if (route.Equals("/v2/events", StringComparison.OrdinalIgnoreCase)) return "The event stream cannot be read this way; use perch_state.";

@@ -76,6 +76,8 @@ public final class CliRunner {
         let server = McpServer(table: table, version: env.toolVersion, deny: deny, readOnly: inv.options["read-only"]?.asBool == true) { method, path, body in
             self.mcpCall(method, path, body)
         }
+        if globals.dryRun { err("perch: mcp has no --dry-run; use --read-only."); return 2 }
+        if !server.unknownDenials.isEmpty { err("perch: --deny names no tool or command: \(server.unknownDenials.joined(separator: ", ")) (separate entries with commas)."); return 2 }
         while let line = env.readLine() {
             if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }
             if let reply = server.handle(line) { stdout(String(decoding: reply.serialized(), as: UTF8.self) + "\n") }
@@ -93,9 +95,10 @@ public final class CliRunner {
         guard case .found(let d) = result else { return no("not-running", "Perch is not running, or automation is switched off in its Settings.") }
         var headers = ["Authorization": "Bearer \(d.token)", "X-Perch-Client": "cli"]
         if body != nil { headers["Content-Type"] = "application/json; charset=utf-8" }
-        guard let reply = try? env.send(CliCall(method: method, path: path, headers: headers, body: body?.serialized(), timeout: 120), to: d) else {
-            return no("not-running", "Perch did not answer.")
-        }
+        let reply: CliReply
+        do { reply = try env.send(CliCall(method: method, path: path, headers: headers, body: body?.serialized(), timeout: timeoutValue(default: 120)), to: d) }
+        catch CliTransportError.timedOut { return no("timeout", "Perch did not answer in time; the change may still be happening.") }
+        catch { return no("not-running", "Perch did not answer.") }
         guard let envelope = reply.json?.asObject else { return no("internal", "Perch sent a reply this tool cannot read (status \(reply.status)).") }
         let ok = envelope["ok"]?.asBool == true
         return McpReply(ok: ok, body: envelope[ok ? "data" : "error"])

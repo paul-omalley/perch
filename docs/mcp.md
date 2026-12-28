@@ -18,7 +18,7 @@ With Claude Code: `claude mcp add perch -- perch mcp`.
 
 * One per automation command, with `.` written as `_` (`audio_mute`, `scene_on`, `workspace_run`).
 * `perch_state`, and `perch_routes` to list the rest of the API.
-* `perch_api_read` (GET), `perch_api_change` (POST, PUT, PATCH) and `perch_api_delete` (DELETE) for everything else. The last two are marked destructive.
+* `perch_api_read` (GET), `perch_api_change` (POST, PUT, PATCH) and `perch_api_delete` (DELETE) for everything else. Guarded commands and the last two tools are marked destructive, so that an assistant asks before using them.
 
 ## What it may do
 

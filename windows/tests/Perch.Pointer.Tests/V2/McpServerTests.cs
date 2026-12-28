@@ -57,9 +57,13 @@ public class McpServerTests
         Assert.DoesNotContain("perch_api_delete", names);
         Assert.NotNull((await Call(server, "audio_mute"))["error"]);
         var readOnly = await Names(Server(readOnly: true));
-        Assert.Equal(new[] { "setting_get", "audio_list", "perch_state", "perch_routes", "perch_api_read" }, readOnly);
+        Assert.Equal(new[] { "desk-kvm_read", "setting_get", "audio_list", "perch_state", "perch_routes", "perch_api_read" }, readOnly);
         Assert.Empty(calls);
     }
+
+    [Fact]
+    public void AMistypedDenialIsReportedNotIgnored() =>
+        Assert.Equal(new[] { "perch-api-delete" }, Server(new[] { "perch-api-delete", "desk-kvm.*" }).UnknownDenials);
 
     [Fact]
     public async Task OnlyTheConfirmArgumentConfirms()
@@ -81,6 +85,10 @@ public class McpServerTests
     [InlineData("/v2/../v1/command")]
     [InlineData("http://example.com/v2/state")]
     [InlineData("/v2/events")]
+    [InlineData("/v2/command ")]
+    [InlineData("/v2/command%20")]
+    [InlineData("/v2/./command")]
+    [InlineData("/v2/%2E/command")]
     public async Task TheApiToolsDoNotReachCommandsOrLeaveTheApi(string path)
     {
         var reply = await Call(Server(), "perch_api_change", new JsonObject { ["method"] = "POST", ["path"] = path });
