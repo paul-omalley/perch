@@ -43,6 +43,7 @@ Commands:
   action            Run a button action [guarded]
   macro             Run a Perch macro [guarded]
   workspace         Workspaces: sets of apps and window positions
+  mcp               Serve Perch's tools to an assistant (MCP)
   setting           Look at and change Perch's settings
   keyboard          VIA and Vial keyboards
   device            Devices Perch knows: mice, trackballs, keyboards, the

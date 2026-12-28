@@ -157,6 +157,8 @@ perch ping
 - Exit codes: 0 ok, 1 refused or failed, 2 bad usage, 3 Perch is not running (no `automation.json` or nothing answered), 4 not authorised, and (new, from the v2 tool) 5 validation failed, 6 permission or tier denied, 7 not available on this platform, 8 not found, 9 timed out, 10 conflict or busy, 11 cancelled, 12 ambiguous, 13 needs confirmation. `perch help exit-codes` prints the table. A caller's mistake that used to exit 1 (an unknown action, say) now exits with the code that names it (8 for not found).
 - `--launch` starts Perch if it is not running and waits up to 10 seconds.
 
+`perch mcp` serves the same things to an assistant over the Model Context Protocol: [mcp.md](mcp.md).
+
 ## Settings (per computer, not synced)
 
 An Automation page: "Allow automation" (the server; on by default), "Allow perch:// links" (on), "Let links run any command" (off), the port, a button to copy the token, "Make a new token", the path of the `perch` tool with a copy button, and a short list of example commands. Turning "Allow automation" off stops the server and removes `automation.json`.

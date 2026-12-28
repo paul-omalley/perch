@@ -7,7 +7,7 @@ namespace Perch.Pointer.Core;
 public sealed record AutomationCliOptions(string DataDir, Func<bool>? Launch = null, TimeSpan? LaunchWait = null, Func<int, bool>? ProcessAlive = null,
     Func<bool>? Interactive = null, Func<bool>? StderrIsTty = null, Func<string?>? ReadLine = null, Func<string, string?>? Env = null, string? ToolVersion = null,
     Func<string, string>? ReadFile = null, Func<string>? ReadStdin = null, Action<string, string>? WriteFile = null,
-    Func<string, bool>? RemoveFile = null);
+    Func<string, bool>? RemoveFile = null, TextReader? Input = null);
 
 /// <summary>
 /// The perch command-line tool: <c>perch keep-awake on --minutes 30</c>, <c>perch set scroll.direction natural</c>, <c>perch get scroll.smooth</c>,

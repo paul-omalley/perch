@@ -12,6 +12,13 @@ internal static class Program
         var dir = Environment.GetEnvironmentVariable("PERCH_AUTOMATION_DIR");
         if (string.IsNullOrWhiteSpace(dir)) dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Perch");
         var options = new AutomationCliOptions(dir, Launch: LaunchPerch);
+        // MCP messages are UTF-8 with no byte order mark, whatever the console's code page is.
+        if (args.Length > 0 && args[0] == "mcp")
+        {
+            var utf8 = new System.Text.UTF8Encoding(false);
+            Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true });
+            options = options with { Input = new StreamReader(Console.OpenStandardInput(), utf8) };
+        }
         // Ctrl-C ends a long command (perch events) cleanly, with exit 0.
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };

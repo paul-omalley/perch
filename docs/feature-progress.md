@@ -16,16 +16,22 @@ Read this first in a new session. One feature at a time, each with its own minor
 | G Teleprompter v2 | 2.23.0 | `docs/teleprompter.md`. Slides are followed by counting clicks. |
 | M in-app updater | 2.24.0 | `docs/updates.md`. Done early at the user's request. Needs a published release with update files. 2.24.0 is published and installed. |
 | H push-to-talk and push-to-mute | 2.25.0 | `docs/audio.md`. Default input; rests muted after talk is used. |
+| I input extras: axis lock, ratchet toggle, modifier triggers, button chords | 2.27.0 to 2.29.0 | Per-mouse acceleration deferred until there is a Mac. |
+| J low-battery notices, Windows shortcuts on the Mac | 2.30.0, 2.31.0 | The Mac catch-up items are not built. |
+| Start at login fix, translated shortcuts | 2.31.1, 2.32.0 | |
+| K Stream Deck and Raycast | 2.33.0, 2.34.0 | Not tried on a real Stream Deck or in Raycast. |
+| L `perch mcp` | 2.35.0 | `docs/mcp.md`. Not tried with an assistant against a real Perch. |
 
 ## Next
 
-* Possibly: a full-screen cursor-following zoom with the same control, if still wanted. The spotlight and cursor ring are also hidden from shares; ask whether to change that.
-* Then I input extras, J quality of life, K Stream Deck and Raycast, L `perch mcp`. Versions follow on from 2.28.0. I is split: 2.27.0 axis lock and ratchet toggle (done), 2.28.0 modifier and chord triggers, 2.29.0 per-mouse acceleration.
+* Build and check the Mac app, then the Mac catch-up items of J (set-up checks, smooth scrolling presets, one-shot modifiers in the VIA key picker, a single-file `--diagnose`).
+* Deferred: per-mouse pointer acceleration.
 
 ## Not built on a Mac
 
 No Mac is available, so none of this has been compiled or its Swift tests run:
 
+* 2.20.0 to 2.35.0: every Mac change, including `McpServer.swift` and `McpServerTests.swift`.
 * All Mac changes from 2.18.1 to 2.19.1 (2.16.0 to 2.18.0 were probably never tested there either).
 * 2.27.0: `ScrollConverter` axis lock, `toggleRatchet` in the catalogue, `Engine` and `AppDelegate`, `AxisLockTests.swift`.
 * 2.26.0: `restoreSwitches` in `DesktopSettings`, `DesktopService`, `AppDelegate` and the Hide Desktop page.

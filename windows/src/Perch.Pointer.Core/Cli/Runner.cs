@@ -84,6 +84,7 @@ public sealed partial class CliRun
             case "help": return HelpCommand();
             case "schema": output.WriteLine(Render.Pretty(SchemaDocument())); return CliExit.Ok;
             case "completion": return CompletionCommand();
+            case "mcp": return await Mcp().ConfigureAwait(false);          // connects for each call, so it can start before Perch does
         }
 
         AutomationInvocation? invocation = null;
@@ -171,6 +172,35 @@ public sealed partial class CliRun
             default:
                 return Fail(flags.Launch ? "Perch is not running and could not be started." : "Perch is not running (or automation is switched off in Settings).", CliExit.NotRunning,
                     "Start Perch (or use --launch), and check Settings, Automation, Allow automation.");
+        }
+    }
+
+    private async Task<int> Mcp()
+    {
+        var denied = parsed.Options.TryGetValue("deny", out var d) && d?.GetValue<string>() is { } list ? list.Split(',') : Array.Empty<string>();
+        var readOnly = parsed.Options.TryGetValue("read-only", out var r) && r?.GetValue<bool>() == true;
+        var server = new McpServer(McpSend, table, options.ToolVersion ?? typeof(McpServer).Assembly.GetName().Version?.ToString(3) ?? ApiVersion, denied, readOnly);
+        await server.RunAsync(options.Input ?? Console.In, output, ct).ConfigureAwait(false);
+        return CliExit.Ok;
+    }
+
+    private async Task<McpReply> McpSend(string method, string path, string? body, CancellationToken token)
+    {
+        static McpReply No(string code, string message) => new(false, new JsonObject { ["code"] = code, ["message"] = message });
+        try
+        {
+            client = new CliClient(http, options, flags);
+            var connected = await client.ConnectAsync(flags.Launch, token).ConfigureAwait(false);
+            if (connected.Link == null) return No("not-running", "Perch is not running, or automation is switched off in its Settings.");
+            if (connected.Link.IsOld) return No("unsupported-on-platform", "This Perch is older than the perch tool: update Perch.");
+            var reply = await client.SendAsync(new HttpMethod(method), path, body, token, TimeSpan.FromSeconds(120)).ConfigureAwait(false);
+            if (reply.Json is not JsonObject env) return No("internal", $"Perch sent a reply this tool cannot read (status {reply.Status}).");
+            var ok = env["ok"]?.GetValue<bool>() == true;
+            return new McpReply(ok, env[ok ? "data" : "error"]?.DeepClone());
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException && !token.IsCancellationRequested)
+        {
+            return No("not-running", e is TaskCanceledException ? "Perch did not answer in time." : "Perch did not answer.");
         }
     }
 

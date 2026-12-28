@@ -3455,6 +3455,44 @@ public enum CliTableData {
   "tier": "guarded"
  },
  {
+  "area": "core",
+  "description": "Runs a Model Context Protocol server on standard input and output, so an assistant on this computer can use Perch. Add it to the assistant as the command perch with the argument mcp. It has a tool for every command and tools for the rest of the API; Perch's tiers still apply, and the assistant decides what needs your approval. --deny takes tool names or command ids, separated by commas, and a trailing * matches the rest.",
+  "examples": [
+   {
+    "command": "perch mcp",
+    "description": "Serve every tool"
+   },
+   {
+    "command": "perch mcp --deny perch_api_delete",
+    "description": "Without deleting"
+   }
+  ],
+  "options": [
+   {
+    "description": "Tools to leave out, for example perch_api_delete,desk-kvm.*",
+    "name": "deny",
+    "type": "string"
+   },
+   {
+    "description": "Only tools that read",
+    "name": "read-only",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "mcp"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Serve Perch's tools to an assistant (MCP)",
+  "tier": "safe"
+ },
+ {
   "aliases": [
    [
     "settings"
