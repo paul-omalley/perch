@@ -207,22 +207,20 @@ import Testing
 
     // MARK: The hub rows
 
-    @Test func presentingRow() {
+    @Test func presentingRowCountsItsOwnTools() {
         #expect(HomeHubs.presenting(state: state()).status == "Everything off")
         #expect(HomeHubs.presenting(state: state()).chips.map(\.text) == HomeHubs.presentingPages)
-        let one = HomeHubs.presenting(state: state({ $0.keepAwake = .init(on: true) }))
-        #expect(one.status == "Keep Awake is on" && one.chips.map(\.text) == ["Keep Awake"])
-        let many = HomeHubs.presenting(state: state({ $0.keepAwake = .init(on: true); $0.mirror = .init(on: true); $0.cursorWrap = .init(on: true) }))
-        #expect(many.status == "3 tools on" && many.chips.map(\.text) == ["Keep Awake", "Mirror", "Cursor Wrap"])
+        let one = HomeHubs.presenting(state: state({ $0.keepAwake = .init(on: true); $0.mirror = .init(on: true) }))
+        #expect(one.status == "Mirror is on")
+        #expect(HomeHubs.desktop(state: state({ $0.keepAwake = .init(on: true) })).status == "Keep Awake is on")
         #expect(HomeHubs.presenting(state: nil).chips.count == HomeHubs.presentingPages.count)
     }
 
-    @Test func sharedRow() {
-        let r = HomeHubs.shared(macros: 3, automationOn: true)
-        #expect(r.status == "Automation on  \u{00B7}  3 macros")
-        #expect(r.chips.map(\.text) == ["Pointer", "Wheel", "Macros", "Automation", "Backup"])
-        #expect(HomeHubs.shared(macros: 1, automationOn: false).status == "Automation off  \u{00B7}  1 macro")
-        #expect(HomeHubs.shared(macros: 0, automationOn: true).status.hasSuffix("0 macros"))
+    @Test func theOtherRows() {
+        #expect(HomeHubs.input(state: state(), macros: 1).status == "1 macro")
+        #expect(HomeHubs.input(state: state(), macros: 3).chips.map(\.text) == HomeHubs.inputPages)
+        #expect(HomeHubs.media().chips.map(\.text) == ["Audio", "Desk KVM"])
+        #expect(HomeHubs.perch(automationOn: false).status == "Automation off")
     }
 
     @Test func devicesRow() {

@@ -311,15 +311,29 @@ public class ShellLayoutTests
     [Fact]
     public void EveryPageHasOneHubAndBackGoesThere()
     {
-        var all = new[] { Perch.Core.Design.ShellLayout.PresentingPages, Perch.Core.Design.ShellLayout.SharedPages, Perch.Core.Design.ShellLayout.DevicesPages };
-        Assert.Equal(all.Sum(a => a.Count), all.SelectMany(a => a).Distinct().Count());       // no page is in two hubs
-        foreach (var id in Perch.Core.Design.ShellLayout.PresentingPages) Assert.Equal("hub.presenting", Perch.Core.Design.ShellLayout.ParentOf(id));
-        foreach (var id in Perch.Core.Design.ShellLayout.SharedPages) Assert.Equal("hub.shared", Perch.Core.Design.ShellLayout.ParentOf(id));
-        foreach (var id in Perch.Core.Design.ShellLayout.DevicesPages) Assert.Equal("hub.devices", Perch.Core.Design.ShellLayout.ParentOf(id));
+        var hubs = new (IReadOnlySet<string> Pages, string Hub)[]
+        {
+            (Perch.Core.Design.ShellLayout.InputPages, "hub.input"), (Perch.Core.Design.ShellLayout.PresentingPages, "hub.presenting"),
+            (Perch.Core.Design.ShellLayout.DesktopPages, "hub.desktop"), (Perch.Core.Design.ShellLayout.MediaPages, "hub.media"),
+            (Perch.Core.Design.ShellLayout.PerchPages, "hub.perch"), (Perch.Core.Design.ShellLayout.DevicesPages, "hub.devices"),
+        };
+        Assert.Equal(hubs.Sum(h => h.Pages.Count), hubs.SelectMany(h => h.Pages).Distinct().Count());       // no page is in two hubs
+        foreach (var (pages, hub) in hubs)
+            foreach (var id in pages) Assert.Equal(hub, Perch.Core.Design.ShellLayout.ParentOf(id));
         Assert.Equal("home", Perch.Core.Design.ShellLayout.ParentOf("hub.devices"));
         Assert.Equal("home", Perch.Core.Design.ShellLayout.ParentOf("home"));
         Assert.Equal("home", Perch.Core.Design.ShellLayout.ParentOf("buttons"));
     }
+
+    [Theory]
+    [InlineData(500, 1)]
+    [InlineData(1057, 1)]
+    [InlineData(1058, 2)]
+    [InlineData(1600, 3)]
+    [InlineData(5000, 3)]
+    [InlineData(double.PositiveInfinity, 1)]
+    public void AWiderPageTakesMoreColumnsOfSections(double width, int columns) =>
+        Assert.Equal(columns, Perch.Core.Design.ResponsiveLayout.SectionColumns(width));
 
     [Fact]
     public void PagesThatUsedToBeInTheSidebarsManageGroupAreInTheDevicesHub()

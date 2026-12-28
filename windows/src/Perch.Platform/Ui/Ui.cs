@@ -27,7 +27,7 @@ public static class Ui
     /// <summary>The widths that tell a page it is narrow.</summary>
     public const double NarrowPage = Perch.Core.Design.ResponsiveLayout.NarrowPage, NarrowRow = Perch.Core.Design.ResponsiveLayout.NarrowRow;
     /// <summary>How wide a column of form rows is (Mac: about 704 plus its padding), a hub page 980, a wide page (Macros, the key drawings) 1100.</summary>
-    public const double FormColumn = 760, HubColumn = 1020, WideColumn = 1280;
+    public const double FormColumn = 760, HubColumn = 1020, WideColumn = 1280, CanvasColumn = 2400;
 
     /// <summary>The side padding for a page of this width.</summary>
     public static double SidePadding(double width) => Perch.Core.Design.ResponsiveLayout.SidePadding(width);
@@ -127,6 +127,7 @@ public static class Ui
             inner.Children.Add(rows[i]);
         }
         s.Children.Add(Card(inner));
+        SectionColumns.SetIsSection(s, true);
         return s;
     }
 
@@ -368,10 +369,10 @@ public static class Ui
     /// <summary>A scrolling page body: header, then the content, with the standard margins (24 at the sides, 16 when narrow).</summary>
     public static ScrollViewer ScrollPage(FrameworkElement header, params UIElement[] content) => ScrollPage(WideColumn, header, content);
 
-    /// <summary>A scrolling page body in a centred column no wider than <paramref name="column"/>: <see cref="FormColumn"/> for rows, <see cref="HubColumn"/> for tiles.</summary>
+    /// <summary>A scrolling page body that widens with the window, its sections side by side when there is room (<see cref="SectionColumns"/>).</summary>
     public static ScrollViewer ScrollPage(double column, FrameworkElement header, params UIElement[] content)
     {
-        var stack = new StackPanel { Margin = new Thickness(PagePadding, 20, PagePadding, PagePadding), MaxWidth = column, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var stack = new SectionColumns { Margin = new Thickness(PagePadding, 20, PagePadding, PagePadding), MaxWidth = Math.Max(column, CanvasColumn), HorizontalAlignment = HorizontalAlignment.Stretch };
         stack.Children.Add(header);
         foreach (var c in content) stack.Children.Add(c);
         var scroller = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };

@@ -135,8 +135,8 @@ final class GoMenuTarget: NSObject, NSMenuItemValidation {
         add("Back", #selector(goBack(_:)), "[", [.command])
         add("Home", #selector(goHome(_:)), "h", [.command, .shift])
         menu.addItem(.separator())
-        add("Presenting", #selector(goHub(_:)), "1", [.command, .option], tag: 1)
-        add("Shared settings", #selector(goHub(_:)), "2", [.command, .option], tag: 2)
-        add("Your devices", #selector(goHub(_:)), "3", [.command, .option], tag: 3)
+        for (i, hub) in HomeHub.allCases.enumerated() {
+            add(hub.title, #selector(goHub(_:)), "\(i + 1)", [.command, .option], tag: i + 1)
+        }
     }
 }

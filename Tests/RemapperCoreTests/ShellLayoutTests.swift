@@ -48,22 +48,21 @@ import Testing
 
 @Test func contentWidthCapsAtTheDocumentedColumn() {
     // docs/design-system-classic.md, "Page column": form pages about 704 wide, hub pages 980, Backup & Sync 820, Macros (and the other wide tables) 1100.
-    #expect(ShellLayout.contentMaxWidth(for: .form) == 704)
-    #expect(ShellLayout.contentMaxWidth(for: .hub) == 980)
-    #expect(ShellLayout.contentMaxWidth(for: .backup) == 820)
-    #expect(ShellLayout.contentMaxWidth(for: .wide) == 1100)
+    #expect(ShellLayout.Column.allCases.allSatisfy { ShellLayout.contentMaxWidth(for: $0) == 2400 })
+    #expect(ShellLayout.sectionColumns(forWidth: 500, spacing: 28) == 1)
+    #expect(ShellLayout.sectionColumns(forWidth: 1100, spacing: 28) == 2)
+    #expect(ShellLayout.sectionColumns(forWidth: 4000, spacing: 28) == 3)
     for column in ShellLayout.Column.allCases {
         let cap = ShellLayout.contentMaxWidth(for: column)
         // Narrower room than the column: the content takes the room. Wider: it stops at the column.
         #expect(ShellLayout.contentWidth(available: 500, column: column) == 500)
         #expect(ShellLayout.contentWidth(available: cap, column: column) == cap)
         #expect(ShellLayout.contentWidth(available: cap + 1, column: column) == cap)
-        #expect(ShellLayout.contentWidth(available: 4000, column: column) == cap)
+        #expect(ShellLayout.contentWidth(available: 9000, column: column) == cap)
         #expect(ShellLayout.contentWidth(available: -5, column: column) == 0)
         #expect(ShellLayout.contentWidth(available: .nan, column: column) == 0)
     }
-    // The pinned page header lines up with the form column and its 20 point sides (the 744 the header has always used).
-    #expect(ShellLayout.headerColumn(for: .form, side: 20) == 744)
+    #expect(ShellLayout.headerColumn(for: .form, side: 20) == 2440)
 }
 
 @Test func contentAtTheNarrowestWindowIsNeverSqueezed() {

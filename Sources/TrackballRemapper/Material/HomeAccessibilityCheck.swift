@@ -125,7 +125,7 @@ enum HomeAccessibilityCheck {
         for _ in 0..<70 { tab(window); settle(host, 1, 0.05); stops.append(focused(host)) }
         check(stops.filter { tileNames.contains($0) }.count <= 2 && Set(stops.filter { tileNames.contains($0) }).count <= 1,
               "\(w): the tile grid is one Tab stop (tiles reached by Tab: \(Set(stops.filter { tileNames.contains($0) }).sorted()))")
-        check(Set(stops.filter { chipNames.contains($0) }).count <= 1, "\(w): the Shared settings chips are one Tab stop (\(Set(stops.filter { chipNames.contains($0) }).sorted()))")
+        check(Set(stops.filter { chipNames.contains($0) }).count <= 1, "\(w): the Mouse & keyboard chips are one Tab stop (\(Set(stops.filter { chipNames.contains($0) }).sorted()))")
         for name in ["Pause Perch", "Search", "Edit quick actions", "Quit Mouse Assistant", "Open Settings"] {
             check(stops.contains(name), "\(w): Tab reaches \(name)")
         }
@@ -165,7 +165,7 @@ enum HomeAccessibilityCheck {
 
         // The chips: one stop, the arrows move along, Return opens that page.
         let onChips = tab(until: { chipNames.contains($0) }, window, host)
-        check(onChips && focused(host) == "Pointer", "\(w): Tab lands on the Shared settings chips at the first (\(focused(host)))")
+        check(onChips && focused(host) == "Pointer", "\(w): Tab lands on the Mouse & keyboard chips at the first (\(focused(host)))")
         arrow(window, NSRightArrowFunctionKey, 124); settle(host, 3)
         check(focused(host) == "Wheel", "\(w): Right moves along the chips (\(focused(host)))")
         key(window, "\r", 36); settle(host, 8)

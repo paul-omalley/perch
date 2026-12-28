@@ -11,7 +11,8 @@ namespace Perch.Pointer.Core;
 public static class SearchCatalog
 {
     // The names pages go by in a breadcrumb.
-    public const string Presenting = "Presenting", Shared = "Shared settings", Devices = "Your devices";
+    public const string Presenting = "Presenting", Input = "Mouse & keyboard", Desktop = "Desktop & windows", Media = "Sound & displays", Perch = "Perch",
+        Devices = "Your devices";
 
     /// <summary>A page of Perch's own.</summary>
     private static SearchEntry Page(string id, string title, string symbol, SearchDestination destination, string[] crumb, params string[] words) =>
@@ -21,33 +22,36 @@ public static class SearchCatalog
     {
         Page("home", "Home", "house", SearchDestination.Home, Array.Empty<string>(), "quick actions", "start"),
         Page("hub.presenting", "Presenting", "sparkles.rectangle.stack", SearchDestination.Hub("presenting"), Array.Empty<string>(), "tools for showing your screen", "present", "talk", "demo"),
-        Page("hub.shared", "Shared settings", "slider.horizontal.3", SearchDestination.Hub("shared"), Array.Empty<string>(), "every device", "global"),
+        Page("hub.input", "Mouse & keyboard", "keyboard", SearchDestination.Hub("input"), Array.Empty<string>(), "every device", "global", "shared settings"),
+        Page("hub.desktop", "Desktop & windows", "rectangle.3.group", SearchDestination.Hub("desktop"), Array.Empty<string>(), "windows", "tidy up"),
+        Page("hub.media", "Sound & displays", "display.2", SearchDestination.Hub("media"), Array.Empty<string>(), "audio", "monitors"),
+        Page("hub.perch", "Perch", "gearshape", SearchDestination.Hub("perch"), Array.Empty<string>(), "app settings"),
         Page("hub.devices", "Your devices", "computermouse", SearchDestination.Hub("devices"), Array.Empty<string>(), "mice", "keyboards", "trackball", "mouse"),
         // Presenting
         Page("effects", "Effects", "circle.dashed", SearchDestination.Page("effects"), new[] { Presenting }, "spotlight", "magnifier", "cursor ring", "highlight the pointer"),
         Page("keystrokes", "Keystrokes", "keyboard", SearchDestination.Page("keystrokes"), new[] { Presenting }, "key caps", "keyboard sounds", "show keys", "typing"),
-        Page("keepAwake", "Keep Awake", "cup.and.saucer", SearchDestination.Page("keepAwake"), new[] { Presenting }, "stop sleep", "caffeinate", "no sleep", "awake"),
-        Page("desktop", "Hide Desktop and Focus Dim", "rectangle.dashed", SearchDestination.Page("desktop"), new[] { Presenting }, "desktop icons", "dim", "focus", "hide icons"),
+        Page("keepAwake", "Keep Awake", "cup.and.saucer", SearchDestination.Page("keepAwake"), new[] { Desktop }, "stop sleep", "caffeinate", "no sleep", "awake"),
+        Page("desktop", "Hide Desktop and Focus Dim", "rectangle.dashed", SearchDestination.Page("desktop"), new[] { Desktop }, "desktop icons", "dim", "focus", "hide icons"),
         Page("mirror", "Mirror", "person.crop.circle", SearchDestination.Page("mirror"), new[] { Presenting }, "camera", "webcam", "selfie", "video"),
-        Page("audio", "Audio", "speaker.wave.2", SearchDestination.Page("audio"), new[] { Presenting }, "sound", "speakers", "speaker", "microphone", "mic", "output", "input", "headphones", "mute", "volume", "switch output", "switch input", "audio devices"),
+        Page("audio", "Audio", "speaker.wave.2", SearchDestination.Page("audio"), new[] { Media }, "sound", "speakers", "speaker", "microphone", "mic", "output", "input", "headphones", "mute", "volume", "switch output", "switch input", "audio devices"),
         Page("teleprompter", "Teleprompter", "text.alignleft", SearchDestination.Page("teleprompter"), new[] { Presenting }, "autocue", "script", "prompter", "speaker notes", "read a talk", "cue"),
         Page("talkTimer", "Talk Timer", "stopwatch", SearchDestination.Page("talkTimer"), new[] { Presenting }, "talk timer", "countdown", "pacing", "haptic", "spotlight 2", "mx master 4", "overtime"),
-        Page("deskKvm", "Desk KVM", "display.2", SearchDestination.Page("deskKvm"), new[] { Presenting }, "kvm", "ddc", "ddcci", "monitor", "brightness", "contrast", "input", "hdmi", "displayport", "usb-c", "easy-switch", "switch computer"),
-        Page("pointerTools", "Pointer tools", "cursorarrow.rays", SearchDestination.Page("pointerTools"), new[] { Presenting }, "cursor wrap", "auto hide", "find my pointer", "mouse jump"),
-        Page("alwaysOnTop", "Always On Top", "pin", SearchDestination.Page("alwaysOnTop"), new[] { Presenting }, "pin a window", "float", "picture in picture"),
+        Page("deskKvm", "Desk KVM", "display.2", SearchDestination.Page("deskKvm"), new[] { Media }, "kvm", "ddc", "ddcci", "monitor", "brightness", "contrast", "input", "hdmi", "displayport", "usb-c", "easy-switch", "switch computer"),
+        Page("pointerTools", "Pointer tools", "cursorarrow.rays", SearchDestination.Page("pointerTools"), new[] { Input }, "cursor wrap", "auto hide", "find my pointer", "mouse jump"),
+        Page("alwaysOnTop", "Always On Top", "pin", SearchDestination.Page("alwaysOnTop"), new[] { Desktop }, "pin a window", "float", "picture in picture"),
         Page("zoomDraw", "Zoom and Draw", "plus.magnifyingglass", SearchDestination.Page("zoomDraw"), new[] { Presenting }, "zoomit", "annotate", "magnify", "pen", "break timer"),
         Page("scenes", "Scenes", "sparkles", SearchDestination.Page("scenes"), new[] { Presenting }, "scene", "go live", "recording", "focus", "preset", "bundle"),
-        Page("workspaces", "Workspaces", "rectangle.3.group", SearchDestination.Page("workspaces"), new[] { Presenting }, "windows", "layout", "arrange", "apps", "capture"),
-        // Shared settings
-        Page("pointer", "Pointer Speed", "cursorarrow.motionlines", SearchDestination.Page("pointer"), new[] { Shared }, "dpi", "cpi", "slow pointer", "sniper", "sensitivity"),
-        Page("wheel", "Wheel & Scrolling", "arrow.up.and.down.circle", SearchDestination.Page("wheel"), new[] { Shared }, "scroll", "natural", "smooth scrolling", "ball scroll"),
-        Page("macros", "Macros", "list.bullet.rectangle", SearchDestination.Page("macros"), new[] { Shared }, "record", "steps", "keys and clicks", "automate"),
-        Page("keyboard", "Keyboard", "keyboard.badge.ellipsis", SearchDestination.Page("keyboard"), new[] { Shared }, "hyper key", "hyper", "caps lock", "remap a key", "modifier keys", "ctrl alt win shift"),
-        Page("keyTester", "Key Tester", "keyboard.badge.eye", SearchDestination.Page("keyTester"), new[] { Shared }, "test keys", "chatter", "bounce", "repeat speed"),
-        Page("typingTest", "Typing Test", "text.cursor", SearchDestination.Page("typingTest"), new[] { Shared }, "words per minute", "wpm", "accuracy", "speed typing"),
-        Page("automation", "Automation", "bolt.horizontal", SearchDestination.Page("automation"), new[] { Shared }, "stream deck", "shortcuts", "scripts", "links", "perch tool"),
-        Page("backup", "Backup & Sync", "arrow.triangle.2.circlepath", SearchDestination.Page("backup"), new[] { Shared }, "restore", "webdav", "keep pcs in step"),
-        Page("perchSettings", "Perch Settings", "gearshape", SearchDestination.Page("perchSettings"), new[] { Shared }, "appearance", "login", "preferences", "general"),
+        Page("workspaces", "Workspaces", "rectangle.3.group", SearchDestination.Page("workspaces"), new[] { Desktop }, "windows", "layout", "arrange", "apps", "capture"),
+        // The other groups
+        Page("pointer", "Pointer Speed", "cursorarrow.motionlines", SearchDestination.Page("pointer"), new[] { Input }, "dpi", "cpi", "slow pointer", "sniper", "sensitivity"),
+        Page("wheel", "Wheel & Scrolling", "arrow.up.and.down.circle", SearchDestination.Page("wheel"), new[] { Input }, "scroll", "natural", "smooth scrolling", "ball scroll"),
+        Page("macros", "Macros", "list.bullet.rectangle", SearchDestination.Page("macros"), new[] { Input }, "record", "steps", "keys and clicks", "automate"),
+        Page("keyboard", "Keyboard", "keyboard.badge.ellipsis", SearchDestination.Page("keyboard"), new[] { Input }, "hyper key", "hyper", "caps lock", "remap a key", "modifier keys", "ctrl alt win shift"),
+        Page("keyTester", "Key Tester", "keyboard.badge.eye", SearchDestination.Page("keyTester"), new[] { Input }, "test keys", "chatter", "bounce", "repeat speed"),
+        Page("typingTest", "Typing Test", "text.cursor", SearchDestination.Page("typingTest"), new[] { Input }, "words per minute", "wpm", "accuracy", "speed typing"),
+        Page("automation", "Automation", "bolt.horizontal", SearchDestination.Page("automation"), new[] { Perch }, "stream deck", "shortcuts", "scripts", "links", "perch tool"),
+        Page("backup", "Backup & Sync", "arrow.triangle.2.circlepath", SearchDestination.Page("backup"), new[] { Perch }, "restore", "webdav", "keep pcs in step"),
+        Page("perchSettings", "Perch Settings", "gearshape", SearchDestination.Page("perchSettings"), new[] { Perch }, "appearance", "login", "preferences", "general"),
     };
 
     /// <summary>
@@ -98,19 +102,19 @@ public static class SearchCatalog
         var backup = SearchDestination.Page("backup");
         var general = SearchDestination.Page("perchSettings");
         string[] fxPage = { Presenting, "Effects" };
-        string[] awake = { Presenting, "Keep Awake" };
-        string[] dim = { Presenting, "Hide Desktop and Focus Dim" };
+        string[] awake = { Desktop, "Keep Awake" };
+        string[] dim = { Desktop, "Hide Desktop and Focus Dim" };
         string[] mir = { Presenting, "Mirror" };
-        string[] pt = { Presenting, "Pointer tools" };
-        string[] pinCrumb = { Presenting, "Always On Top" };
+        string[] pt = { Input, "Pointer tools" };
+        string[] pinCrumb = { Desktop, "Always On Top" };
         string[] zd = { Presenting, "Zoom and Draw" };
         string[] ks = { Presenting, "Keystrokes" };
         string[] kc = { Presenting, "Keystrokes", "Key caps" };
         string[] kb = { Presenting, "Keystrokes", "Keyboard sounds" };
-        string[] sharedPointer = { Shared, "Pointer Speed" };
-        string[] sharedWheel = { Shared, "Wheel & Scrolling" };
-        string[] sharedBackup = { Shared, "Backup & Sync" };
-        string[] sharedPerch = { Shared, "Perch Settings" };
+        string[] sharedPointer = { Input, "Pointer Speed" };
+        string[] sharedWheel = { Input, "Wheel & Scrolling" };
+        string[] sharedBackup = { Perch, "Backup & Sync" };
+        string[] sharedPerch = { Perch, "Perch Settings" };
 
         return new[]
         {
@@ -137,9 +141,9 @@ public static class SearchCatalog
             Setting("awake.screensaver", "Allow the screen saver during Keep Awake", "cup.and.saucer", keepAwake, awake, W("display sleep", "screen saver")),
             Setting("awake.battery", "Turn Keep Awake off on low battery", "battery.25", keepAwake, awake, W("low power")),
             // Keyboard
-            Setting("hyper.enabled", "Use a Hyper key", "keyboard.badge.ellipsis", SearchDestination.Page("keyboard"), new[] { Shared, "Keyboard" }, W("hyper", "caps lock", "caps lock as hyper", "ctrl alt win shift", "remap caps lock", "modifier")),
-            Setting("hyper.key", "Which key is the Hyper key", "keyboard.badge.ellipsis", SearchDestination.Page("keyboard"), new[] { Shared, "Keyboard" }, W("caps lock", "right command", "right option", "right control", "right shift", "right win", "right alt", "another key", "hyper")),
-            Setting("hyper.tap", "Hyper key tapped on its own", "keyboard.badge.ellipsis", SearchDestination.Page("keyboard"), new[] { Shared, "Keyboard" }, W("escape", "tap", "caps lock escape", "hyper")),
+            Setting("hyper.enabled", "Use a Hyper key", "keyboard.badge.ellipsis", SearchDestination.Page("keyboard"), new[] { Input, "Keyboard" }, W("hyper", "caps lock", "caps lock as hyper", "ctrl alt win shift", "remap caps lock", "modifier")),
+            Setting("hyper.key", "Which key is the Hyper key", "keyboard.badge.ellipsis", SearchDestination.Page("keyboard"), new[] { Input, "Keyboard" }, W("caps lock", "right command", "right option", "right control", "right shift", "right win", "right alt", "another key", "hyper")),
+            Setting("hyper.tap", "Hyper key tapped on its own", "keyboard.badge.ellipsis", SearchDestination.Page("keyboard"), new[] { Input, "Keyboard" }, W("escape", "tap", "caps lock escape", "hyper")),
             // Hide Desktop and Focus Dim
             Setting("desktop.hide", "Hide the desktop icons", "rectangle.dashed", desktop, dim, W("clean desktop", "wallpaper")),
             Setting("desktop.restore", "Turn Hide Desktop and Focus Dim back on at start", "rectangle.dashed", desktop, dim, W("remember", "restart", "restore")),
@@ -149,8 +153,8 @@ public static class SearchCatalog
             Setting("dim.style", "Focus Dim: what it does to the rest", "moon", desktop, dim, W("dim", "blur", "dim and blur", "frosted", "soften", "blurry", "style")),
             Setting("dim.blur", "Focus Dim: blur amount", "moon", desktop, dim, W("blur", "blur radius", "soft shapes", "frosted", "how blurry"), "dim.style"),
             // Workspaces: what an app's More menu holds
-            Setting("workspace.window-title", "Workspace app: only a window with a title", "rectangle.3.group", workspaces, new[] { Presenting, "Workspaces", "An app's More menu" }, W("any window of the app", "window title", "title contains", "match a window", "which window"), "workspace.window-title"),
-            Setting("workspace.minimise", "Workspace app: minimise it after placing", "rectangle.3.group", workspaces, new[] { Presenting, "Workspaces", "An app's More menu" }, W("minimize", "hide after placing", "tuck away", "taskbar"), "workspace.window-title"),
+            Setting("workspace.window-title", "Workspace app: only a window with a title", "rectangle.3.group", workspaces, new[] { Desktop, "Workspaces", "An app's More menu" }, W("any window of the app", "window title", "title contains", "match a window", "which window"), "workspace.window-title"),
+            Setting("workspace.minimise", "Workspace app: minimise it after placing", "rectangle.3.group", workspaces, new[] { Desktop, "Workspaces", "An app's More menu" }, W("minimize", "hide after placing", "tuck away", "taskbar"), "workspace.window-title"),
             // Mirror
             Setting("mirror.toggle", "Show the Mirror", "person.crop.circle", mirror, mir, W("camera", "webcam", "selfie")),
             Setting("mirror.camera", "Mirror camera", "camera", mirror, mir, W("webcam", "which camera")),
@@ -159,10 +163,10 @@ public static class SearchCatalog
             Setting("mirror.shape", "Mirror shape and size", "square.on.circle", mirror, mir, W("circle", "squircle", "diamond", "border", "proportions")),
             Setting("mirror.position", "Mirror position", "rectangle.inset.bottomtrailing.filled", mirror, mir, W("corner", "where", "screen")),
             // Audio
-            Setting("audio.enabled", "Show Output and Input in the tray panel", "speaker.wave.2", SearchDestination.Page("audio"), new[] { Presenting, "Audio" }, W("audio switcher", "sound menu", "speakers", "microphone", "on or off", "audio.enabled")),
-            Setting("audio.keepMuted", "Keep muted devices muted", "speaker.slash", SearchDestination.Page("audio"), new[] { Presenting, "Audio" }, W("mute", "persistent mute", "stay muted", "unmute", "re-mute", "headphones unplugged", "audio.keepMuted")),
-            Setting("audio.micPill", "Push-to-talk and the mic pill", "mic", SearchDestination.Page("audio"), new[] { Presenting, "Audio" }, W("push to talk", "push to mute", "mute", "cough")),
-            Setting("audio.show", "Show a device in the menu", "list.bullet", SearchDestination.Page("audio"), new[] { Presenting, "Audio" }, W("show in menu", "hide a device", "hide zoom", "virtual device", "output list", "input list", "audio.hiddenDevices")),
+            Setting("audio.enabled", "Show Output and Input in the tray panel", "speaker.wave.2", SearchDestination.Page("audio"), new[] { Media, "Audio" }, W("audio switcher", "sound menu", "speakers", "microphone", "on or off", "audio.enabled")),
+            Setting("audio.keepMuted", "Keep muted devices muted", "speaker.slash", SearchDestination.Page("audio"), new[] { Media, "Audio" }, W("mute", "persistent mute", "stay muted", "unmute", "re-mute", "headphones unplugged", "audio.keepMuted")),
+            Setting("audio.micPill", "Push-to-talk and the mic pill", "mic", SearchDestination.Page("audio"), new[] { Media, "Audio" }, W("push to talk", "push to mute", "mute", "cough")),
+            Setting("audio.show", "Show a device in the menu", "list.bullet", SearchDestination.Page("audio"), new[] { Media, "Audio" }, W("show in menu", "hide a device", "hide zoom", "virtual device", "output list", "input list", "audio.hiddenDevices")),
             // Teleprompter
             Setting("teleprompter.mode", "Teleprompter mode", "text.alignleft", SearchDestination.Page("teleprompter"), new[] { Presenting, "Teleprompter" }, W("manual", "pace", "voice", "scroll", "follow my voice")),
             Setting("teleprompter.pace", "Teleprompter pace", "text.alignleft", SearchDestination.Page("teleprompter"), new[] { Presenting, "Teleprompter" }, W("words a minute", "wpm", "speed", "scroll speed", "finish in")),
@@ -177,17 +181,17 @@ public static class SearchCatalog
             Setting("talk-timer.capture", "Hide the talk timer pill from screen sharing", "eye.slash", SearchDestination.Page("talkTimer"), new[] { Presenting, "Talk Timer" }, W("pill", "exclude from capture", "zoom share", "recording", "position", "opacity")),
             Setting("talk-timer.teleprompter", "Sync Talk Timer with Teleprompter", "text.alignleft", SearchDestination.Page("talkTimer"), new[] { Presenting, "Talk Timer" }, W("teleprompter", "autocue", "play pause", "linked")),
             // Desk KVM
-            Setting("desk-kvm.monitors", "Desk KVM monitors", "display", SearchDestination.Page("deskKvm"), new[] { Presenting, "Desk KVM" }, W("brightness", "contrast", "ddc", "external display", "refresh", "monitor")),
-            Setting("desk-kvm.input", "Desk KVM monitor input source", "display.2", SearchDestination.Page("deskKvm"), new[] { Presenting, "Desk KVM" }, W("hdmi", "displayport", "usb-c", "input", "switch input", "ddc", "vcp")),
-            Setting("desk-kvm.host-switch", "Desk KVM Easy-Switch host switching", "rectangle.connected.to.line.below", SearchDestination.Page("deskKvm"), new[] { Presenting, "Desk KVM" }, W("easy-switch", "channel", "logitech", "mx master", "opt in", "switch computer")),
-            Setting("desk-kvm.presets", "Desk KVM presets", "display.2", SearchDestination.Page("deskKvm"), new[] { Presenting, "Desk KVM" }, W("switch to mac", "switch to pc", "desk preset", "one click", "bright day", "evening")),
+            Setting("desk-kvm.monitors", "Desk KVM monitors", "display", SearchDestination.Page("deskKvm"), new[] { Media, "Desk KVM" }, W("brightness", "contrast", "ddc", "external display", "refresh", "monitor")),
+            Setting("desk-kvm.input", "Desk KVM monitor input source", "display.2", SearchDestination.Page("deskKvm"), new[] { Media, "Desk KVM" }, W("hdmi", "displayport", "usb-c", "input", "switch input", "ddc", "vcp")),
+            Setting("desk-kvm.host-switch", "Desk KVM Easy-Switch host switching", "rectangle.connected.to.line.below", SearchDestination.Page("deskKvm"), new[] { Media, "Desk KVM" }, W("easy-switch", "channel", "logitech", "mx master", "opt in", "switch computer")),
+            Setting("desk-kvm.presets", "Desk KVM presets", "display.2", SearchDestination.Page("deskKvm"), new[] { Media, "Desk KVM" }, W("switch to mac", "switch to pc", "desk preset", "one click", "bright day", "evening")),
             // Pointer tools
             Setting("wrap.toggle", "Cursor Wrap", "arrow.left.arrow.right", tools, pt, W("wrap the pointer around the edges", "edge of the screen")),
             Setting("autohide.toggle", "Auto Hide Cursor", "eye.slash", tools, pt, W("hide the pointer when it is not moving", "idle", "typing")),
             Setting("autohide.delay", "Auto Hide delay", "timer", tools, pt, W("hide after", "seconds"), "autohide.toggle"),
             Setting("find.toggle", "Find my pointer", "flashlight.on.fill", tools, pt, W("spotlight", "double tap", "shine on the pointer", "locate the cursor", "lost the pointer")),
-            Setting("find.size", "Find my pointer circle size", "flashlight.on.fill", tools, new[] { Presenting, "Pointer tools", "Find my pointer" }, W("spotlight radius", "bigger circle"), "find.toggle"),
-            Setting("find.dark", "Find my pointer: how dark", "flashlight.on.fill", tools, new[] { Presenting, "Pointer tools", "Find my pointer" }, W("spotlight dim", "darkness"), "find.toggle"),
+            Setting("find.size", "Find my pointer circle size", "flashlight.on.fill", tools, new[] { Input, "Pointer tools", "Find my pointer" }, W("spotlight radius", "bigger circle"), "find.toggle"),
+            Setting("find.dark", "Find my pointer: how dark", "flashlight.on.fill", tools, new[] { Input, "Pointer tools", "Find my pointer" }, W("spotlight dim", "darkness"), "find.toggle"),
             Setting("jump.toggle", "Mouse Jump", "rectangle.on.rectangle", tools, pt, W("jump the pointer between displays", "map of displays", "multiple monitors")),
             // Always On Top
             Setting("pin.shortcut", "Always On Top shortcut", "pin", pin, pinCrumb, W("hotkey", "pin the front window")),
@@ -209,20 +213,20 @@ public static class SearchCatalog
             Setting("keys.sound", "Play keyboard sounds", "speaker.wave.2", keys, kb, W("click", "clacky", "typewriter", "audio")),
             Setting("keys.volume", "Keyboard sound volume", "speaker.wave.2", keys, kb, W("loudness", "quieter"), "keys.sound"),
             Setting("keys.bell", "Typewriter bell on Return", "bell", keys, kb, W("ding", "return key"), "keys.sound"),
-            // Shared settings
+            // The other groups
             Setting("pointer.slow", "Slow pointer speed", "cursorarrow.motionlines", pointer, sharedPointer, W("dpi", "cpi", "sensitivity", "sniper", "precision", "pointer speed")),
             Setting("wheel.direction", "Wheel direction", "arrow.up.and.down.circle", wheel, sharedWheel, W("natural", "reverse", "invert", "scroll direction", "traditional")),
             Setting("wheel.smooth", "Smooth scrolling", "arrow.up.and.down.circle", wheel, sharedWheel, W("glide", "inertia", "acceleration")),
-            Setting("wheel.ball", "Ball scroll speed", "arrow.up.and.down.circle", wheel, new[] { Shared, "Wheel & Scrolling", "Scroll mode" }, W("trackball scroll", "scroll mode", "speed")),
-            Setting("wheel.invert", "Invert the ball's scroll direction", "arrow.up.and.down.circle", wheel, new[] { Shared, "Wheel & Scrolling", "Scroll mode" }, W("reverse", "vertical", "natural")),
-            Setting("momentum.scroll", "Inertia scrolling", "arrow.up.and.down.circle", wheel, new[] { Shared, "Wheel & Scrolling", "Inertia scrolling" }, W("momentum", "inertia", "coast", "flywheel", "glide", "keep scrolling", "trackball", "free spin", "flick", "trackpad")),
+            Setting("wheel.ball", "Ball scroll speed", "arrow.up.and.down.circle", wheel, new[] { Input, "Wheel & Scrolling", "Scroll mode" }, W("trackball scroll", "scroll mode", "speed")),
+            Setting("wheel.invert", "Invert the ball's scroll direction", "arrow.up.and.down.circle", wheel, new[] { Input, "Wheel & Scrolling", "Scroll mode" }, W("reverse", "vertical", "natural")),
+            Setting("momentum.scroll", "Inertia scrolling", "arrow.up.and.down.circle", wheel, new[] { Input, "Wheel & Scrolling", "Inertia scrolling" }, W("momentum", "inertia", "coast", "flywheel", "glide", "keep scrolling", "trackball", "free spin", "flick", "trackpad")),
             Setting("momentum.cursor", "Cursor coast", "hand.tap", SearchDestination.Device("trackpad", "trackpad.gestures"), new[] { Devices, "Trackpad", "Coast" }, W("momentum", "inertia", "coast", "flywheel", "glide", "trackball", "pointer keeps moving", "flick")),
-            Setting("automation.allow", "Allow automation", "bolt.horizontal", automation, new[] { Shared, "Automation" }, W("control server", "stream deck", "shortcuts", "perch tool")),
-            Setting("automation.links", "Allow perch:// links", "link", automation, new[] { Shared, "Automation" }, W("url scheme", "links"), "automation.allow"),
-            Setting("automation.links-any", "Let links run any command", "link", automation, new[] { Shared, "Automation", "Switches" }, W("button actions", "macros", "guarded commands", "perch links", "safe commands")),
-            Setting("automation.tool", "Add perch to my PATH", "bolt.horizontal", automation, new[] { Shared, "Automation", "The perch tool" }, W("terminal", "command line", "cli", "path", "powershell", "cmd", "install the perch tool", "environment variable")),
-            Setting("automation.shortcuts", "Power Automate for desktop", "bolt.horizontal", automation, new[] { Shared, "Automation", "Power Automate" }, W("power automate", "run application", "run powershell script", "flow", "automate", "workflow")),
-            Setting("automation.token", "Make a new automation token", "key", automation, new[] { Shared, "Automation", "Connection" }, W("token", "copy token", "secret", "new token", "port", "stream deck")),
+            Setting("automation.allow", "Allow automation", "bolt.horizontal", automation, new[] { Perch, "Automation" }, W("control server", "stream deck", "shortcuts", "perch tool")),
+            Setting("automation.links", "Allow perch:// links", "link", automation, new[] { Perch, "Automation" }, W("url scheme", "links"), "automation.allow"),
+            Setting("automation.links-any", "Let links run any command", "link", automation, new[] { Perch, "Automation", "Switches" }, W("button actions", "macros", "guarded commands", "perch links", "safe commands")),
+            Setting("automation.tool", "Add perch to my PATH", "bolt.horizontal", automation, new[] { Perch, "Automation", "The perch tool" }, W("terminal", "command line", "cli", "path", "powershell", "cmd", "install the perch tool", "environment variable")),
+            Setting("automation.shortcuts", "Power Automate for desktop", "bolt.horizontal", automation, new[] { Perch, "Automation", "Power Automate" }, W("power automate", "run application", "run powershell script", "flow", "automate", "workflow")),
+            Setting("automation.token", "Make a new automation token", "key", automation, new[] { Perch, "Automation", "Connection" }, W("token", "copy token", "secret", "new token", "port", "stream deck")),
             Setting("backup.auto", "Back up automatically", "externaldrive", backup, sharedBackup, W("daily", "keep backups", "copy")),
             Setting("backup.macros", "Include keyboard macros in Perch backups", "externaldrive", backup, sharedBackup, W("keyboard macros", "passphrase", "sealed", "encrypted", "password", "macros in a backup")),
             Setting("sync.toggle", "Sync this PC", "arrow.triangle.2.circlepath", backup, sharedBackup, W("webdav", "other pcs", "keep in step")),
@@ -238,7 +242,7 @@ public static class SearchCatalog
             Setting("settings.updates", "Check for Updates", "arrow.triangle.2.circlepath", general, sharedPerch, W("update", "upgrade", "new version", "latest")),
             Setting("settings.welcome", "Show the welcome window", "house", general, sharedPerch, W("welcome", "first run", "greeting", "where perch lives", "tray", "getting started", "intro")),
             // Typing Test
-            Setting("typing.keyboard", "Typing Test: show the on-screen keyboard", "keyboard", typing, new[] { Shared, "Typing Test" }, W("show keyboard", "next key lit", "missed keys", "touch typing", "key guide")),
+            Setting("typing.keyboard", "Typing Test: show the on-screen keyboard", "keyboard", typing, new[] { Input, "Typing Test" }, W("show keyboard", "next key lit", "missed keys", "touch typing", "key guide")),
             // A device's own settings
             Setting("device.dpi", "Pointer resolution (DPI or CPI)", "computermouse", SearchDestination.Hub("devices"), new[] { Devices, "a mouse's Settings page" }, W("dpi", "cpi", "sensitivity", "pointer speed", "resolution", "stages")),
             Setting("device.scroll-force", "Scroll force (ratchet strength)", "computermouse", SearchDestination.Hub("devices"), new[] { Devices, "a mouse's Settings page" }, W("torque", "ratchet strength", "wheel resistance", "how hard the wheel clicks", "mx master 4", "device.scrollForce")),
@@ -292,12 +296,12 @@ public static class SearchCatalog
     public static readonly IReadOnlyDictionary<string, (string Title, SearchDestination Destination, string[] Crumb, string? Anchor)> AutomationSettingPlaces =
         new Dictionary<string, (string, SearchDestination, string[], string?)>
         {
-            ["scroll.direction"] = ("Wheel direction", SearchDestination.Page("wheel"), new[] { Shared, "Wheel & Scrolling" }, "wheel.direction"),
-            ["scroll.smooth"] = ("Smooth scrolling", SearchDestination.Page("wheel"), new[] { Shared, "Wheel & Scrolling" }, "wheel.smooth"),
-            ["pointer.slowFactor"] = ("Slow pointer speed", SearchDestination.Page("pointer"), new[] { Shared, "Pointer Speed" }, "pointer.slow"),
-            ["keep-awake.allowScreenSaver"] = ("Allow the screen saver during Keep Awake", SearchDestination.Page("keepAwake"), new[] { Presenting, "Keep Awake" }, "awake.screensaver"),
-            ["focus-dim.mode"] = ("Focus Dim: what stays bright", SearchDestination.Page("desktop"), new[] { Presenting, "Hide Desktop and Focus Dim" }, "dim.mode"),
-            ["focus-dim.strength"] = ("Focus Dim: how dark", SearchDestination.Page("desktop"), new[] { Presenting, "Hide Desktop and Focus Dim" }, "dim.strength"),
+            ["scroll.direction"] = ("Wheel direction", SearchDestination.Page("wheel"), new[] { Input, "Wheel & Scrolling" }, "wheel.direction"),
+            ["scroll.smooth"] = ("Smooth scrolling", SearchDestination.Page("wheel"), new[] { Input, "Wheel & Scrolling" }, "wheel.smooth"),
+            ["pointer.slowFactor"] = ("Slow pointer speed", SearchDestination.Page("pointer"), new[] { Input, "Pointer Speed" }, "pointer.slow"),
+            ["keep-awake.allowScreenSaver"] = ("Allow the screen saver during Keep Awake", SearchDestination.Page("keepAwake"), new[] { Desktop, "Keep Awake" }, "awake.screensaver"),
+            ["focus-dim.mode"] = ("Focus Dim: what stays bright", SearchDestination.Page("desktop"), new[] { Desktop, "Hide Desktop and Focus Dim" }, "dim.mode"),
+            ["focus-dim.strength"] = ("Focus Dim: how dark", SearchDestination.Page("desktop"), new[] { Desktop, "Hide Desktop and Focus Dim" }, "dim.strength"),
             ["keystrokes.showKeys"] = ("Show the keys on screen", SearchDestination.Page("keystrokes"), new[] { Presenting, "Keystrokes" }, "keys.show"),
             ["keystrokes.sound"] = ("Play keyboard sounds", SearchDestination.Page("keystrokes"), new[] { Presenting, "Keystrokes" }, "keys.sound"),
             ["keystrokes.volume"] = ("Keyboard sound volume", SearchDestination.Page("keystrokes"), new[] { Presenting, "Keystrokes" }, "keys.volume"),
@@ -359,9 +363,9 @@ public static class SearchCatalog
     public static List<SearchEntry> DeskKvmEntries(IEnumerable<DeskKvmPreset> presets) =>
         presets.SelectMany(p => new[]
         {
-            new SearchEntry($"desk-kvm.preset:{p.Id}", $"Run {p.Name}", new[] { "desk kvm", "kvm", "monitor", "preset", p.Name }, new[] { Presenting, "Desk KVM" },
+            new SearchEntry($"desk-kvm.preset:{p.Id}", $"Run {p.Name}", new[] { "desk kvm", "kvm", "monitor", "preset", p.Name }, new[] { Media, "Desk KVM" },
                             SearchDestination.Command("desk-kvm.preset", new Dictionary<string, string> { ["id"] = p.Id }), null, SearchEntryKind.Command, p.SafeIcon),
-            new SearchEntry($"desk-kvm:{p.Id}", p.Name, new[] { "desk kvm", "kvm", "edit", "preset" }, new[] { Presenting, "Desk KVM" },
+            new SearchEntry($"desk-kvm:{p.Id}", p.Name, new[] { "desk kvm", "kvm", "edit", "preset" }, new[] { Media, "Desk KVM" },
                             SearchDestination.Page("deskKvm"), $"desk-kvm:{p.Id}", SearchEntryKind.Workspace, p.SafeIcon),
         }).ToList();
 
@@ -369,9 +373,9 @@ public static class SearchCatalog
     public static List<SearchEntry> WorkspaceEntries(IEnumerable<Workspace> workspaces) =>
         workspaces.SelectMany(w => new[]
         {
-            new SearchEntry($"workspace.run:{w.Id}", $"Run {w.Name}", new[] { "workspace", "open apps", "arrange windows", w.Name }, new[] { Presenting, "Workspaces" },
+            new SearchEntry($"workspace.run:{w.Id}", $"Run {w.Name}", new[] { "workspace", "open apps", "arrange windows", w.Name }, new[] { Desktop, "Workspaces" },
                             SearchDestination.Command("workspace.run", new Dictionary<string, string> { ["id"] = w.Id }), null, SearchEntryKind.Workspace, "play.rectangle"),
-            new SearchEntry($"workspace:{w.Id}", w.Name, new[] { "workspace", "edit", "apps" }, new[] { Presenting, "Workspaces" },
+            new SearchEntry($"workspace:{w.Id}", w.Name, new[] { "workspace", "edit", "apps" }, new[] { Desktop, "Workspaces" },
                             SearchDestination.Page("workspaces"), $"workspace:{w.Id}", SearchEntryKind.Workspace, "rectangle.3.group"),
         }).ToList();
 

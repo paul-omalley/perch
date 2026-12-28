@@ -172,7 +172,7 @@ enum KeyboardPagesDemo {
             nav.open(scene.kind)
             nav.page = page
         } else if scene == .keyTester || scene == .keyTesterPermission {
-            nav.openHub(.shared); nav.openKeyTester()
+            nav.openHub(.input); nav.openKeyTester()
         }
     }
 

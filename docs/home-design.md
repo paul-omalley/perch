@@ -1,5 +1,7 @@
 # Home redesign (design contract for Mac, then Windows)
 
+> Since 2.37.0 there are six hubs (Your devices, Mouse & keyboard, Presenting, Desktop & windows, Sound & displays and Perch), side by side when the window is wide, and pages are no longer held to a narrow column. The hub rows described below are otherwise as built.
+
 Paul's brief (2026-10-24): the Home page puts everything in one top chunk; "P E R C H" spaced out above a second "Perch" repeats itself; the quick action pills have nothing to say they are quick actions, cannot be customised, and when many are lit the row grows too wide and cannot be scrolled; the three big cards (Presenting, Shared settings, Your devices) should be full-width stacked rows; the page must be responsive, and the window must be able to get much narrower than now (it has a 1100 point minimum). Afterwards the Windows app should match the Mac's design, so the Mac design is written down here as rules and tokens.
 
 ## Layout (top to bottom), centred column no wider than 1000 pt, 24 pt side padding that shrinks to 16 pt when narrow

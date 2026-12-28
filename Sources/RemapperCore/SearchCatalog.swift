@@ -7,7 +7,12 @@ import Foundation
 
 public enum SearchCatalog {
     // The names pages go by in a breadcrumb.
-    public static let presenting = "Presenting", shared = "Shared settings", devices = "Your devices"
+    public static let presenting = "Presenting"
+    public static let input = "Mouse & keyboard"
+    public static let desktop = "Desktop & windows"
+    public static let media = "Sound & displays"
+    public static let perch = "Perch"
+    public static let devices = "Your devices"
 
     /// A page of Perch's own.
     private static func page(_ id: String, _ title: String, _ symbol: String, _ destination: SearchDestination, _ crumb: [String], _ words: [String] = []) -> SearchEntry {
@@ -17,33 +22,36 @@ public enum SearchCatalog {
     public static let pages: [SearchEntry] = [
         page("home", "Home", "house", .home, [], ["quick actions", "start"]),
         page("hub.presenting", "Presenting", "sparkles.rectangle.stack", .hub("presenting"), [], ["tools for showing your screen", "present", "talk", "demo"]),
-        page("hub.shared", "Shared settings", "slider.horizontal.3", .hub("shared"), [], ["every device", "global"]),
+        page("hub.input", "Mouse & keyboard", "keyboard", .hub("input"), [], ["every device", "global", "shared settings"]),
+        page("hub.desktop", "Desktop & windows", "rectangle.3.group", .hub("desktop"), [], ["windows", "tidy up"]),
+        page("hub.media", "Sound & displays", "display.2", .hub("media"), [], ["audio", "monitors"]),
+        page("hub.perch", "Perch", "gearshape", .hub("perch"), [], ["app settings"]),
         page("hub.devices", "Your devices", "computermouse", .hub("devices"), [], ["mice", "keyboards", "trackball", "mouse"]),
         // Presenting
         page("effects", "Effects", "circle.dashed", .page("effects"), [presenting], ["spotlight", "magnifier", "cursor ring", "highlight the pointer"]),
         page("keystrokes", "Keystrokes", "keyboard", .page("keystrokes"), [presenting], ["key caps", "keyboard sounds", "show keys", "typing"]),
-        page("keepAwake", "Keep Awake", "cup.and.saucer", .page("keepAwake"), [presenting], ["stop sleep", "caffeinate", "no sleep", "awake"]),
-        page("desktop", "Hide Desktop and Focus Dim", "rectangle.dashed", .page("desktop"), [presenting], ["desktop icons", "dim", "focus", "hide icons"]),
+        page("keepAwake", "Keep Awake", "cup.and.saucer", .page("keepAwake"), [desktop], ["stop sleep", "caffeinate", "no sleep", "awake"]),
+        page("desktop", "Hide Desktop and Focus Dim", "rectangle.dashed", .page("desktop"), [desktop], ["desktop icons", "dim", "focus", "hide icons"]),
         page("mirror", "Mirror", "person.crop.circle", .page("mirror"), [presenting], ["camera", "webcam", "selfie", "video"]),
-        page("audio", "Audio", "speaker.wave.2", .page("audio"), [presenting], ["sound", "speakers", "speaker", "microphone", "mic", "output", "input", "headphones", "mute", "volume", "switch output", "switch input", "audio devices"]),
-        page("pointerTools", "Pointer tools", "cursorarrow.rays", .page("pointerTools"), [presenting], ["cursor wrap", "auto hide", "find my pointer", "mouse jump"]),
-        page("alwaysOnTop", "Always On Top", "pin", .page("alwaysOnTop"), [presenting], ["pin a window", "float", "picture in picture"]),
+        page("audio", "Audio", "speaker.wave.2", .page("audio"), [media], ["sound", "speakers", "speaker", "microphone", "mic", "output", "input", "headphones", "mute", "volume", "switch output", "switch input", "audio devices"]),
+        page("pointerTools", "Pointer tools", "cursorarrow.rays", .page("pointerTools"), [input], ["cursor wrap", "auto hide", "find my pointer", "mouse jump"]),
+        page("alwaysOnTop", "Always On Top", "pin", .page("alwaysOnTop"), [desktop], ["pin a window", "float", "picture in picture"]),
         page("zoomDraw", "Zoom and Draw", "plus.magnifyingglass", .page("zoomDraw"), [presenting], ["zoomit", "annotate", "magnify", "pen", "break timer"]),
         page("teleprompter", "Teleprompter", "text.alignleft", .page("teleprompter"), [presenting], ["autocue", "script", "prompter", "speaker notes", "read a talk", "cue"]),
         page("talkTimer", "Talk Timer", "stopwatch", .page("talkTimer"), [presenting], ["talk timer", "countdown", "pacing", "haptic", "spotlight 2", "mx master 4", "overtime"]),
-        page("deskKvm", "Desk KVM", "display.2", .page("deskKvm"), [presenting], ["kvm", "ddc", "ddcci", "monitor", "brightness", "contrast", "input", "hdmi", "displayport", "usb-c", "easy-switch", "switch computer"]),
+        page("deskKvm", "Desk KVM", "display.2", .page("deskKvm"), [media], ["kvm", "ddc", "ddcci", "monitor", "brightness", "contrast", "input", "hdmi", "displayport", "usb-c", "easy-switch", "switch computer"]),
         page("scenes", "Scenes", "sparkles", .page("scenes"), [presenting], ["scene", "go live", "recording", "focus", "preset", "bundle"]),
-        page("workspaces", "Workspaces", "rectangle.3.group", .page("workspaces"), [presenting], ["windows", "layout", "arrange", "apps", "capture"]),
-        // Shared settings
-        page("pointer", "Pointer Speed", "cursorarrow.motionlines", .page("pointer"), [shared], ["dpi", "cpi", "slow pointer", "sniper", "sensitivity"]),
-        page("wheel", "Wheel & Scrolling", "arrow.up.and.down.circle", .page("wheel"), [shared], ["scroll", "natural", "smooth scrolling", "ball scroll"]),
-        page("macros", "Macros", "list.bullet.rectangle", .page("macros"), [shared], ["record", "steps", "keys and clicks", "automate"]),
-        page("keyboard", "Keyboard", "keyboard.badge.ellipsis", .page("keyboard"), [shared], ["hyper key", "hyper", "caps lock", "remap a key", "modifier keys", "command option control shift"]),
-        page("keyTester", "Key Tester", "keyboard.badge.eye", .page("keyTester"), [shared], ["test keys", "chatter", "bounce", "repeat speed"]),
-        page("typingTest", "Typing Test", "text.cursor", .page("typingTest"), [shared], ["words per minute", "wpm", "accuracy", "speed typing"]),
-        page("automation", "Automation", "bolt.horizontal", .page("automation"), [shared], ["stream deck", "shortcuts", "scripts", "links", "perch tool"]),
-        page("backup", "Backup & Sync", "arrow.triangle.2.circlepath", .page("backup"), [shared], ["restore", "icloud", "webdav", "keep macs in step"]),
-        page("perchSettings", "Perch Settings", "gearshape", .page("perchSettings"), [shared], ["permissions", "appearance", "dock", "login", "font", "preferences"]),
+        page("workspaces", "Workspaces", "rectangle.3.group", .page("workspaces"), [desktop], ["windows", "layout", "arrange", "apps", "capture"]),
+        // The other groups
+        page("pointer", "Pointer Speed", "cursorarrow.motionlines", .page("pointer"), [input], ["dpi", "cpi", "slow pointer", "sniper", "sensitivity"]),
+        page("wheel", "Wheel & Scrolling", "arrow.up.and.down.circle", .page("wheel"), [input], ["scroll", "natural", "smooth scrolling", "ball scroll"]),
+        page("macros", "Macros", "list.bullet.rectangle", .page("macros"), [input], ["record", "steps", "keys and clicks", "automate"]),
+        page("keyboard", "Keyboard", "keyboard.badge.ellipsis", .page("keyboard"), [input], ["hyper key", "hyper", "caps lock", "remap a key", "modifier keys", "command option control shift"]),
+        page("keyTester", "Key Tester", "keyboard.badge.eye", .page("keyTester"), [input], ["test keys", "chatter", "bounce", "repeat speed"]),
+        page("typingTest", "Typing Test", "text.cursor", .page("typingTest"), [input], ["words per minute", "wpm", "accuracy", "speed typing"]),
+        page("automation", "Automation", "bolt.horizontal", .page("automation"), [perch], ["stream deck", "shortcuts", "scripts", "links", "perch tool"]),
+        page("backup", "Backup & Sync", "arrow.triangle.2.circlepath", .page("backup"), [perch], ["restore", "icloud", "webdav", "keep macs in step"]),
+        page("perchSettings", "Perch Settings", "gearshape", .page("perchSettings"), [perch], ["permissions", "appearance", "dock", "login", "font", "preferences"]),
     ]
 
     // MARK: Settings
@@ -75,31 +83,31 @@ public enum SearchCatalog {
         setting("magnifier.live", "Magnifier live view", "plus.magnifyingglass", .page("effects"), [presenting, "Effects", "Magnifier"], ["update as the screen changes", "frame rate", "fps", "frozen snapshot", "lens"]),
         setting("magnifier.cursor", "Show the pointer inside the lens", "plus.magnifyingglass", .page("effects"), [presenting, "Effects", "Magnifier"], ["cursor in the magnifier", "pointer in the lens", "magnified pointer", "lens"], anchor: "magnifier.live"),
         // Keep Awake
-        setting("awake.toggle", "Keep the Mac awake", "cup.and.saucer", .page("keepAwake"), [presenting, "Keep Awake"], ["sleep", "caffeinate", "on or off"]),
-        setting("awake.schedules", "Keep Awake schedules", "calendar", .page("keepAwake"), [presenting, "Keep Awake"], ["weekdays", "working hours", "timetable"]),
-        setting("awake.duration", "Keep Awake default time", "timer", .page("keepAwake"), [presenting, "Keep Awake"], ["for how long", "until turned off"]),
-        setting("awake.screensaver", "Allow the screen saver during Keep Awake", "cup.and.saucer", .page("keepAwake"), [presenting, "Keep Awake"], ["display sleep", "screen saver"]),
-        setting("awake.battery", "Turn Keep Awake off on low battery", "battery.25", .page("keepAwake"), [presenting, "Keep Awake"], ["low power"]),
+        setting("awake.toggle", "Keep the Mac awake", "cup.and.saucer", .page("keepAwake"), [desktop, "Keep Awake"], ["sleep", "caffeinate", "on or off"]),
+        setting("awake.schedules", "Keep Awake schedules", "calendar", .page("keepAwake"), [desktop, "Keep Awake"], ["weekdays", "working hours", "timetable"]),
+        setting("awake.duration", "Keep Awake default time", "timer", .page("keepAwake"), [desktop, "Keep Awake"], ["for how long", "until turned off"]),
+        setting("awake.screensaver", "Allow the screen saver during Keep Awake", "cup.and.saucer", .page("keepAwake"), [desktop, "Keep Awake"], ["display sleep", "screen saver"]),
+        setting("awake.battery", "Turn Keep Awake off on low battery", "battery.25", .page("keepAwake"), [desktop, "Keep Awake"], ["low power"]),
         // Keyboard
-        setting("hyper.enabled", "Use a Hyper key", "keyboard.badge.ellipsis", .page("keyboard"), [shared, "Keyboard"], ["hyper", "caps lock", "caps lock as hyper", "command option control shift", "karabiner", "remap caps lock", "modifier"]),
-        setting("hyper.key", "Which key is the Hyper key", "keyboard.badge.ellipsis", .page("keyboard"), [shared, "Keyboard"], ["caps lock", "right command", "right option", "right control", "right shift", "another key", "hyper"]),
-        setting("hyper.tap", "Hyper key tapped on its own", "keyboard.badge.ellipsis", .page("keyboard"), [shared, "Keyboard"], ["escape", "tap", "caps lock escape", "hyper"]),
+        setting("hyper.enabled", "Use a Hyper key", "keyboard.badge.ellipsis", .page("keyboard"), [input, "Keyboard"], ["hyper", "caps lock", "caps lock as hyper", "command option control shift", "karabiner", "remap caps lock", "modifier"]),
+        setting("hyper.key", "Which key is the Hyper key", "keyboard.badge.ellipsis", .page("keyboard"), [input, "Keyboard"], ["caps lock", "right command", "right option", "right control", "right shift", "another key", "hyper"]),
+        setting("hyper.tap", "Hyper key tapped on its own", "keyboard.badge.ellipsis", .page("keyboard"), [input, "Keyboard"], ["escape", "tap", "caps lock escape", "hyper"]),
         // Audio
-        setting("audio.enabled", "Show Output and Input in the menu bar", "speaker.wave.2", .page("audio"), [presenting, "Audio"], ["audio switcher", "sound menu", "speakers", "microphone", "on or off", "audio.enabled"]),
-        setting("audio.keepMuted", "Keep muted devices muted", "speaker.slash", .page("audio"), [presenting, "Audio"], ["mute", "persistent mute", "stay muted", "unmute", "re-mute", "headphones unplugged", "audio.keepMuted"]),
-        setting("audio.micPill", "Push-to-talk and the mic pill", "mic", .page("audio"), [presenting, "Audio"], ["push to talk", "push to mute", "mute", "cough"]),
-        setting("audio.show", "Show a device in the menu", "list.bullet", .page("audio"), [presenting, "Audio"], ["show in menu", "hide a device", "hide zoom", "virtual device", "output list", "input list", "audio.hiddenDevices"]),
+        setting("audio.enabled", "Show Output and Input in the menu bar", "speaker.wave.2", .page("audio"), [media, "Audio"], ["audio switcher", "sound menu", "speakers", "microphone", "on or off", "audio.enabled"]),
+        setting("audio.keepMuted", "Keep muted devices muted", "speaker.slash", .page("audio"), [media, "Audio"], ["mute", "persistent mute", "stay muted", "unmute", "re-mute", "headphones unplugged", "audio.keepMuted"]),
+        setting("audio.micPill", "Push-to-talk and the mic pill", "mic", .page("audio"), [media, "Audio"], ["push to talk", "push to mute", "mute", "cough"]),
+        setting("audio.show", "Show a device in the menu", "list.bullet", .page("audio"), [media, "Audio"], ["show in menu", "hide a device", "hide zoom", "virtual device", "output list", "input list", "audio.hiddenDevices"]),
         // Hide Desktop and Focus Dim
-        setting("desktop.hide", "Hide the desktop icons", "rectangle.dashed", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["clean desktop", "wallpaper"]),
-        setting("desktop.restore", "Turn Hide Desktop and Focus Dim back on at start", "rectangle.dashed", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["remember", "restart", "restore"]),
-        setting("dim.toggle", "Focus Dim", "moon", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["dim everything but the active window", "spotlight a window"]),
-        setting("dim.strength", "Focus Dim: how dark", "moon", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["strength", "dimming", "darkness"]),
-        setting("dim.mode", "Focus Dim: what stays bright", "moon", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["active window", "all windows"]),
-        setting("dim.style", "Focus Dim: what it does to the rest", "moon", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["dim", "blur", "dim and blur", "frosted", "soften", "blurry", "style"]),
-        setting("dim.blur", "Focus Dim: blur amount", "moon", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["blur", "blur radius", "soft shapes", "frosted", "how blurry"], anchor: "dim.style"),
+        setting("desktop.hide", "Hide the desktop icons", "rectangle.dashed", .page("desktop"), [desktop, "Hide Desktop and Focus Dim"], ["clean desktop", "wallpaper"]),
+        setting("desktop.restore", "Turn Hide Desktop and Focus Dim back on at start", "rectangle.dashed", .page("desktop"), [desktop, "Hide Desktop and Focus Dim"], ["remember", "restart", "restore"]),
+        setting("dim.toggle", "Focus Dim", "moon", .page("desktop"), [desktop, "Hide Desktop and Focus Dim"], ["dim everything but the active window", "spotlight a window"]),
+        setting("dim.strength", "Focus Dim: how dark", "moon", .page("desktop"), [desktop, "Hide Desktop and Focus Dim"], ["strength", "dimming", "darkness"]),
+        setting("dim.mode", "Focus Dim: what stays bright", "moon", .page("desktop"), [desktop, "Hide Desktop and Focus Dim"], ["active window", "all windows"]),
+        setting("dim.style", "Focus Dim: what it does to the rest", "moon", .page("desktop"), [desktop, "Hide Desktop and Focus Dim"], ["dim", "blur", "dim and blur", "frosted", "soften", "blurry", "style"]),
+        setting("dim.blur", "Focus Dim: blur amount", "moon", .page("desktop"), [desktop, "Hide Desktop and Focus Dim"], ["blur", "blur radius", "soft shapes", "frosted", "how blurry"], anchor: "dim.style"),
         // Workspaces: what an app's More menu holds
-        setting("workspace.window-title", "Workspace app: only a window with a title", "rectangle.3.group", .page("workspaces"), [presenting, "Workspaces", "An app's More menu"], ["any window of the app", "window title", "title contains", "match a window", "which window"], anchor: "workspace.window-title"),
-        setting("workspace.minimise", "Workspace app: minimise it after placing", "rectangle.3.group", .page("workspaces"), [presenting, "Workspaces", "An app's More menu"], ["minimize", "hide after placing", "tuck away", "dock"], anchor: "workspace.window-title"),
+        setting("workspace.window-title", "Workspace app: only a window with a title", "rectangle.3.group", .page("workspaces"), [desktop, "Workspaces", "An app's More menu"], ["any window of the app", "window title", "title contains", "match a window", "which window"], anchor: "workspace.window-title"),
+        setting("workspace.minimise", "Workspace app: minimise it after placing", "rectangle.3.group", .page("workspaces"), [desktop, "Workspaces", "An app's More menu"], ["minimize", "hide after placing", "tuck away", "dock"], anchor: "workspace.window-title"),
         // Mirror
         setting("mirror.toggle", "Show the Mirror", "person.crop.circle", .page("mirror"), [presenting, "Mirror"], ["camera", "webcam", "selfie"]),
         setting("mirror.camera", "Mirror camera", "camera", .page("mirror"), [presenting, "Mirror"], ["webcam", "which camera", "continuity"]),
@@ -108,16 +116,16 @@ public enum SearchCatalog {
         setting("mirror.shape", "Mirror shape and size", "square.on.circle", .page("mirror"), [presenting, "Mirror"], ["circle", "squircle", "diamond", "border", "proportions"]),
         setting("mirror.position", "Mirror position", "rectangle.inset.bottomtrailing.filled", .page("mirror"), [presenting, "Mirror"], ["corner", "where", "screen"]),
         // Pointer tools
-        setting("wrap.toggle", "Cursor Wrap", "arrow.left.arrow.right", .page("pointerTools"), [presenting, "Pointer tools"], ["wrap the pointer around the edges", "edge of the screen"]),
-        setting("autohide.toggle", "Auto Hide Cursor", "eye.slash", .page("pointerTools"), [presenting, "Pointer tools"], ["hide the pointer when it is not moving", "idle", "typing"]),
-        setting("autohide.delay", "Auto Hide delay", "timer", .page("pointerTools"), [presenting, "Pointer tools"], ["hide after", "seconds"], anchor: "autohide.toggle"),
-        setting("find.toggle", "Find my pointer", "flashlight.on.fill", .page("pointerTools"), [presenting, "Pointer tools"], ["spotlight", "double tap", "shine on the pointer", "locate the cursor", "lost the pointer"]),
-        setting("find.size", "Find my pointer circle size", "flashlight.on.fill", .page("pointerTools"), [presenting, "Pointer tools", "Find my pointer"], ["spotlight radius", "bigger circle"], anchor: "find.toggle"),
-        setting("find.dark", "Find my pointer: how dark", "flashlight.on.fill", .page("pointerTools"), [presenting, "Pointer tools", "Find my pointer"], ["spotlight dim", "darkness"], anchor: "find.toggle"),
-        setting("jump.toggle", "Mouse Jump", "rectangle.on.rectangle", .page("pointerTools"), [presenting, "Pointer tools"], ["jump the pointer between displays", "map of displays", "multiple monitors"]),
+        setting("wrap.toggle", "Cursor Wrap", "arrow.left.arrow.right", .page("pointerTools"), [input, "Pointer tools"], ["wrap the pointer around the edges", "edge of the screen"]),
+        setting("autohide.toggle", "Auto Hide Cursor", "eye.slash", .page("pointerTools"), [input, "Pointer tools"], ["hide the pointer when it is not moving", "idle", "typing"]),
+        setting("autohide.delay", "Auto Hide delay", "timer", .page("pointerTools"), [input, "Pointer tools"], ["hide after", "seconds"], anchor: "autohide.toggle"),
+        setting("find.toggle", "Find my pointer", "flashlight.on.fill", .page("pointerTools"), [input, "Pointer tools"], ["spotlight", "double tap", "shine on the pointer", "locate the cursor", "lost the pointer"]),
+        setting("find.size", "Find my pointer circle size", "flashlight.on.fill", .page("pointerTools"), [input, "Pointer tools", "Find my pointer"], ["spotlight radius", "bigger circle"], anchor: "find.toggle"),
+        setting("find.dark", "Find my pointer: how dark", "flashlight.on.fill", .page("pointerTools"), [input, "Pointer tools", "Find my pointer"], ["spotlight dim", "darkness"], anchor: "find.toggle"),
+        setting("jump.toggle", "Mouse Jump", "rectangle.on.rectangle", .page("pointerTools"), [input, "Pointer tools"], ["jump the pointer between displays", "map of displays", "multiple monitors"]),
         // Always On Top
-        setting("pin.shortcut", "Always On Top shortcut", "pin", .page("alwaysOnTop"), [presenting, "Always On Top"], ["hotkey", "pin the front window"]),
-        setting("pin.opacity", "Always On Top opacity", "pin", .page("alwaysOnTop"), [presenting, "Always On Top"], ["transparency", "see through"]),
+        setting("pin.shortcut", "Always On Top shortcut", "pin", .page("alwaysOnTop"), [desktop, "Always On Top"], ["hotkey", "pin the front window"]),
+        setting("pin.opacity", "Always On Top opacity", "pin", .page("alwaysOnTop"), [desktop, "Always On Top"], ["transparency", "see through"]),
         // Zoom and Draw
         setting("zoom.shortcuts", "Zoom, Draw and break timer shortcuts", "plus.magnifyingglass", .page("zoomDraw"), [presenting, "Zoom and Draw"], ["hotkey", "keys"]),
         setting("zoom.start", "Zoom start level", "plus.magnifyingglass", .page("zoomDraw"), [presenting, "Zoom and Draw", "Zoom"], ["magnification", "start at"]),
@@ -140,10 +148,10 @@ public enum SearchCatalog {
         setting("talk-timer.capture", "Hide the talk timer pill from screen sharing", "eye.slash", .page("talkTimer"), [presenting, "Talk Timer"], ["pill", "exclude from capture", "zoom share", "recording", "position", "opacity"]),
         setting("talk-timer.teleprompter", "Sync Talk Timer with Teleprompter", "text.alignleft", .page("talkTimer"), [presenting, "Talk Timer"], ["teleprompter", "autocue", "play pause", "linked"]),
         // Desk KVM
-        setting("desk-kvm.monitors", "Desk KVM monitors", "display", .page("deskKvm"), [presenting, "Desk KVM"], ["brightness", "contrast", "ddc", "external display", "refresh", "monitor"]),
-        setting("desk-kvm.input", "Desk KVM monitor input source", "display.2", .page("deskKvm"), [presenting, "Desk KVM"], ["hdmi", "displayport", "usb-c", "input", "switch input", "ddc", "vcp"]),
-        setting("desk-kvm.host-switch", "Desk KVM Easy-Switch host switching", "rectangle.connected.to.line.below", .page("deskKvm"), [presenting, "Desk KVM"], ["easy-switch", "channel", "logitech", "mx master", "opt in", "switch computer"]),
-        setting("desk-kvm.presets", "Desk KVM presets", "display.2", .page("deskKvm"), [presenting, "Desk KVM"], ["switch to mac", "switch to pc", "desk preset", "one click", "bright day", "evening"]),
+        setting("desk-kvm.monitors", "Desk KVM monitors", "display", .page("deskKvm"), [media, "Desk KVM"], ["brightness", "contrast", "ddc", "external display", "refresh", "monitor"]),
+        setting("desk-kvm.input", "Desk KVM monitor input source", "display.2", .page("deskKvm"), [media, "Desk KVM"], ["hdmi", "displayport", "usb-c", "input", "switch input", "ddc", "vcp"]),
+        setting("desk-kvm.host-switch", "Desk KVM Easy-Switch host switching", "rectangle.connected.to.line.below", .page("deskKvm"), [media, "Desk KVM"], ["easy-switch", "channel", "logitech", "mx master", "opt in", "switch computer"]),
+        setting("desk-kvm.presets", "Desk KVM presets", "display.2", .page("deskKvm"), [media, "Desk KVM"], ["switch to mac", "switch to pc", "desk preset", "one click", "bright day", "evening"]),
         // Keystrokes
         setting("keys.enabled", "Keystrokes on or off", "keyboard", .page("keystrokes"), [presenting, "Keystrokes"], ["key caps", "sounds"]),
         setting("keys.show", "Show the keys on screen", "keyboard", .page("keystrokes"), [presenting, "Keystrokes", "Key caps"], ["key caps", "display keys"]),
@@ -153,37 +161,37 @@ public enum SearchCatalog {
         setting("keys.sound", "Play keyboard sounds", "speaker.wave.2", .page("keystrokes"), [presenting, "Keystrokes", "Keyboard sounds"], ["click", "clacky", "typewriter", "audio"]),
         setting("keys.volume", "Keyboard sound volume", "speaker.wave.2", .page("keystrokes"), [presenting, "Keystrokes", "Keyboard sounds"], ["loudness", "quieter"], anchor: "keys.sound"),
         setting("keys.bell", "Typewriter bell on Return", "bell", .page("keystrokes"), [presenting, "Keystrokes", "Keyboard sounds"], ["ding", "return key"], anchor: "keys.sound"),
-        // Shared settings
-        setting("pointer.slow", "Slow pointer speed", "cursorarrow.motionlines", .page("pointer"), [shared, "Pointer Speed"], ["dpi", "cpi", "sensitivity", "sniper", "precision", "pointer speed"]),
-        setting("wheel.direction", "Wheel direction", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling"], ["natural", "reverse", "invert", "scroll direction", "traditional"]),
-        setting("wheel.smooth", "Smooth scrolling", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling"], ["glide", "inertia", "acceleration"]),
-        setting("momentum.scroll", "Inertia scrolling", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling", "Inertia scrolling"], ["momentum", "inertia", "coast", "flywheel", "glide", "keep scrolling", "trackball", "free spin", "flick", "trackpad"]),
-        setting("wheel.ball", "Ball scroll speed", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling", "Scroll mode"], ["trackball scroll", "scroll mode", "speed"]),
-        setting("wheel.invert", "Invert the ball's scroll direction", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling", "Scroll mode"], ["reverse", "vertical", "natural"]),
-        setting("automation.allow", "Allow automation", "bolt.horizontal", .page("automation"), [shared, "Automation"], ["control server", "stream deck", "shortcuts", "perch tool"]),
-        setting("automation.links", "Allow perch:// links", "link", .page("automation"), [shared, "Automation"], ["url scheme", "links"], anchor: "automation.allow"),
-        setting("automation.links-any", "Let links run any command", "link", .page("automation"), [shared, "Automation", "Links"], ["button actions", "macros", "guarded commands", "perch links", "safe commands"]),
-        setting("automation.tool", "Make perch available in Terminal", "bolt.horizontal", .page("automation"), [shared, "Automation", "The perch tool"], ["command line", "cli", "path", "local bin", "install the perch tool", "shell"]),
-        setting("automation.shortcuts", "Apple Shortcuts", "bolt.horizontal", .page("automation"), [shared, "Automation", "Apple Shortcuts"], ["shortcuts app", "siri", "run shell script", "automate", "workflow"]),
-        setting("automation.token", "Make a new automation token", "key", .page("automation"), [shared, "Automation", "Connection"], ["token", "copy token", "secret", "new token", "port", "stream deck"]),
-        setting("backup.auto", "Back up automatically", "externaldrive", .page("backup"), [shared, "Backup & Sync"], ["daily", "keep backups", "copy"]),
-        setting("backup.macros", "Include keyboard macros in Perch backups", "externaldrive", .page("backup"), [shared, "Backup & Sync"], ["keyboard macros", "passphrase", "sealed", "encrypted", "password", "macros in a backup"]),
-        setting("sync.toggle", "Sync this Mac", "arrow.triangle.2.circlepath", .page("backup"), [shared, "Backup & Sync"], ["webdav", "other macs", "keep in step"]),
+        // The other groups
+        setting("pointer.slow", "Slow pointer speed", "cursorarrow.motionlines", .page("pointer"), [input, "Pointer Speed"], ["dpi", "cpi", "sensitivity", "sniper", "precision", "pointer speed"]),
+        setting("wheel.direction", "Wheel direction", "arrow.up.and.down.circle", .page("wheel"), [input, "Wheel & Scrolling"], ["natural", "reverse", "invert", "scroll direction", "traditional"]),
+        setting("wheel.smooth", "Smooth scrolling", "arrow.up.and.down.circle", .page("wheel"), [input, "Wheel & Scrolling"], ["glide", "inertia", "acceleration"]),
+        setting("momentum.scroll", "Inertia scrolling", "arrow.up.and.down.circle", .page("wheel"), [input, "Wheel & Scrolling", "Inertia scrolling"], ["momentum", "inertia", "coast", "flywheel", "glide", "keep scrolling", "trackball", "free spin", "flick", "trackpad"]),
+        setting("wheel.ball", "Ball scroll speed", "arrow.up.and.down.circle", .page("wheel"), [input, "Wheel & Scrolling", "Scroll mode"], ["trackball scroll", "scroll mode", "speed"]),
+        setting("wheel.invert", "Invert the ball's scroll direction", "arrow.up.and.down.circle", .page("wheel"), [input, "Wheel & Scrolling", "Scroll mode"], ["reverse", "vertical", "natural"]),
+        setting("automation.allow", "Allow automation", "bolt.horizontal", .page("automation"), [perch, "Automation"], ["control server", "stream deck", "shortcuts", "perch tool"]),
+        setting("automation.links", "Allow perch:// links", "link", .page("automation"), [perch, "Automation"], ["url scheme", "links"], anchor: "automation.allow"),
+        setting("automation.links-any", "Let links run any command", "link", .page("automation"), [perch, "Automation", "Links"], ["button actions", "macros", "guarded commands", "perch links", "safe commands"]),
+        setting("automation.tool", "Make perch available in Terminal", "bolt.horizontal", .page("automation"), [perch, "Automation", "The perch tool"], ["command line", "cli", "path", "local bin", "install the perch tool", "shell"]),
+        setting("automation.shortcuts", "Apple Shortcuts", "bolt.horizontal", .page("automation"), [perch, "Automation", "Apple Shortcuts"], ["shortcuts app", "siri", "run shell script", "automate", "workflow"]),
+        setting("automation.token", "Make a new automation token", "key", .page("automation"), [perch, "Automation", "Connection"], ["token", "copy token", "secret", "new token", "port", "stream deck"]),
+        setting("backup.auto", "Back up automatically", "externaldrive", .page("backup"), [perch, "Backup & Sync"], ["daily", "keep backups", "copy"]),
+        setting("backup.macros", "Include keyboard macros in Perch backups", "externaldrive", .page("backup"), [perch, "Backup & Sync"], ["keyboard macros", "passphrase", "sealed", "encrypted", "password", "macros in a backup"]),
+        setting("sync.toggle", "Sync this Mac", "arrow.triangle.2.circlepath", .page("backup"), [perch, "Backup & Sync"], ["webdav", "other macs", "keep in step"]),
         // Perch Settings
-        setting("settings.permissions", "Permissions", "lock.shield", .page("perchSettings"), [shared, "Perch Settings"], ["accessibility", "input monitoring", "screen recording", "privacy"]),
-        setting("settings.appearance", "Appearance: light or dark", "circle.lefthalf.filled", .page("perchSettings"), [shared, "Perch Settings"], ["dark mode", "light mode", "theme", "system"]),
-        setting("settings.menubar", "Menu bar icon", "menubar.rectangle", .page("perchSettings"), [shared, "Perch Settings"], ["status item", "bird", "tray icon", "icon picture", "bird on mouse", "colour bird", "mouse", "trackball", "keyboard", "keep awake mark"]),
-        setting("settings.dock", "Show Perch in the Dock", "dock.rectangle", .page("perchSettings"), [shared, "Perch Settings"], ["dock icon"]),
-        setting("settings.colour", "Colour theme", "paintpalette", .page("perchSettings"), [shared, "Perch Settings"], ["accent", "accent colour", "seed colour", "colour scheme", "perch green", "system accent", "violet", "ocean", "amber", "rose", "material"]),
-        setting("settings.palette", "Palette style: vivid or soft", "circle.lefthalf.striped.horizontal", .page("perchSettings"), [shared, "Perch Settings"], ["vivid", "soft", "muted", "calm", "bold", "colourful", "tonal spot", "palette", "less colour", "material"]),
-        setting("settings.font", "Interface font", "textformat", .page("perchSettings"), [shared, "Perch Settings"], ["typeface", "text", "san francisco", "roboto", "material"]),
-        setting("settings.login", "Open Perch at login", "power", .page("perchSettings"), [shared, "Perch Settings"], ["startup", "launch at login", "start with the mac"]),
-        setting("settings.haptic", "Haptic feedback", "hand.tap", .page("perchSettings"), [shared, "Perch Settings"], ["vibration", "buzz", "trackpad tap", "snap"]),
-        setting("settings.config", "Configuration file", "doc.text", .page("perchSettings"), [shared, "Perch Settings"], ["json", "open in editor", "show in finder", "settings file"]),
-        setting("settings.updates", "Check for Updates", "arrow.triangle.2.circlepath", .page("perchSettings"), [shared, "Perch Settings"], ["update", "upgrade", "new version", "latest"]),
-        setting("settings.reset", "Reset everything to defaults", "arrow.counterclockwise", .page("perchSettings"), [shared, "Perch Settings"], ["reset everything", "factory reset", "start again", "clear all settings", "default settings", "wipe"]),
+        setting("settings.permissions", "Permissions", "lock.shield", .page("perchSettings"), [perch, "Perch Settings"], ["accessibility", "input monitoring", "screen recording", "privacy"]),
+        setting("settings.appearance", "Appearance: light or dark", "circle.lefthalf.filled", .page("perchSettings"), [perch, "Perch Settings"], ["dark mode", "light mode", "theme", "system"]),
+        setting("settings.menubar", "Menu bar icon", "menubar.rectangle", .page("perchSettings"), [perch, "Perch Settings"], ["status item", "bird", "tray icon", "icon picture", "bird on mouse", "colour bird", "mouse", "trackball", "keyboard", "keep awake mark"]),
+        setting("settings.dock", "Show Perch in the Dock", "dock.rectangle", .page("perchSettings"), [perch, "Perch Settings"], ["dock icon"]),
+        setting("settings.colour", "Colour theme", "paintpalette", .page("perchSettings"), [perch, "Perch Settings"], ["accent", "accent colour", "seed colour", "colour scheme", "perch green", "system accent", "violet", "ocean", "amber", "rose", "material"]),
+        setting("settings.palette", "Palette style: vivid or soft", "circle.lefthalf.striped.horizontal", .page("perchSettings"), [perch, "Perch Settings"], ["vivid", "soft", "muted", "calm", "bold", "colourful", "tonal spot", "palette", "less colour", "material"]),
+        setting("settings.font", "Interface font", "textformat", .page("perchSettings"), [perch, "Perch Settings"], ["typeface", "text", "san francisco", "roboto", "material"]),
+        setting("settings.login", "Open Perch at login", "power", .page("perchSettings"), [perch, "Perch Settings"], ["startup", "launch at login", "start with the mac"]),
+        setting("settings.haptic", "Haptic feedback", "hand.tap", .page("perchSettings"), [perch, "Perch Settings"], ["vibration", "buzz", "trackpad tap", "snap"]),
+        setting("settings.config", "Configuration file", "doc.text", .page("perchSettings"), [perch, "Perch Settings"], ["json", "open in editor", "show in finder", "settings file"]),
+        setting("settings.updates", "Check for Updates", "arrow.triangle.2.circlepath", .page("perchSettings"), [perch, "Perch Settings"], ["update", "upgrade", "new version", "latest"]),
+        setting("settings.reset", "Reset everything to defaults", "arrow.counterclockwise", .page("perchSettings"), [perch, "Perch Settings"], ["reset everything", "factory reset", "start again", "clear all settings", "default settings", "wipe"]),
         // Typing Test
-        setting("typing.keyboard", "Typing Test: show the on-screen keyboard", "keyboard", .page("typingTest"), [shared, "Typing Test"], ["show keyboard", "next key lit", "missed keys", "touch typing", "key guide"]),
+        setting("typing.keyboard", "Typing Test: show the on-screen keyboard", "keyboard", .page("typingTest"), [input, "Typing Test"], ["show keyboard", "next key lit", "missed keys", "touch typing", "key guide"]),
         // A device's own settings
         setting("momentum.cursor", "Cursor coast", "hand.tap", .device("trackpad", page: "trackpad"), [devices, "Trackpad", "Coast"], ["momentum", "inertia", "coast", "flywheel", "glide", "trackball", "pointer keeps moving", "flick"], anchor: "momentum.cursor"),
         setting("device.dpi", "Pointer resolution (DPI or CPI)", "computermouse", .hub("devices"), [devices, "a mouse's Settings page"], ["dpi", "cpi", "sensitivity", "pointer speed", "resolution", "stages"]),
@@ -218,12 +226,12 @@ public enum SearchCatalog {
         "device.scrollForce": ("Scroll force (ratchet strength)", .hub("devices"), [devices, "a mouse's Settings page"], "device.scroll-force"),
         "device.hapticPowerSave": ("Haptics battery saving", .hub("devices"), [devices, "a mouse's Settings page"], "device.haptic-power-save"),
         "device.panelPress": ("Haptic panel press force", .hub("devices"), [devices, "a mouse's Settings page"], "device.panel-press"),
-        "scroll.direction": ("Wheel direction", .page("wheel"), [shared, "Wheel & Scrolling"], "wheel.direction"),
-        "scroll.smooth": ("Smooth scrolling", .page("wheel"), [shared, "Wheel & Scrolling"], "wheel.smooth"),
-        "pointer.slowFactor": ("Slow pointer speed", .page("pointer"), [shared, "Pointer Speed"], "pointer.slow"),
-        "keep-awake.allowScreenSaver": ("Allow the screen saver during Keep Awake", .page("keepAwake"), [presenting, "Keep Awake"], "awake.screensaver"),
-        "focus-dim.mode": ("Focus Dim: what stays bright", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], "dim.mode"),
-        "focus-dim.strength": ("Focus Dim: how dark", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], "dim.strength"),
+        "scroll.direction": ("Wheel direction", .page("wheel"), [input, "Wheel & Scrolling"], "wheel.direction"),
+        "scroll.smooth": ("Smooth scrolling", .page("wheel"), [input, "Wheel & Scrolling"], "wheel.smooth"),
+        "pointer.slowFactor": ("Slow pointer speed", .page("pointer"), [input, "Pointer Speed"], "pointer.slow"),
+        "keep-awake.allowScreenSaver": ("Allow the screen saver during Keep Awake", .page("keepAwake"), [desktop, "Keep Awake"], "awake.screensaver"),
+        "focus-dim.mode": ("Focus Dim: what stays bright", .page("desktop"), [desktop, "Hide Desktop and Focus Dim"], "dim.mode"),
+        "focus-dim.strength": ("Focus Dim: how dark", .page("desktop"), [desktop, "Hide Desktop and Focus Dim"], "dim.strength"),
         "keystrokes.showKeys": ("Show the keys on screen", .page("keystrokes"), [presenting, "Keystrokes"], "keys.show"),
         "keystrokes.sound": ("Play keyboard sounds", .page("keystrokes"), [presenting, "Keystrokes"], "keys.sound"),
         "keystrokes.volume": ("Keyboard sound volume", .page("keystrokes"), [presenting, "Keystrokes"], "keys.volume"),
@@ -285,9 +293,9 @@ public enum SearchCatalog {
     public static func deskKvmEntries(_ presets: [DeskKvmPreset]) -> [SearchEntry] {
         presets.flatMap { p -> [SearchEntry] in
             [SearchEntry(id: "desk-kvm.preset:\(p.id)", title: "Run \(p.name)", keywords: ["desk kvm", "kvm", "monitor", "preset", p.name],
-                         breadcrumb: [presenting, "Desk KVM"], destination: .command("desk-kvm.preset", args: ["id": p.id]), kind: .command, symbol: p.safeIcon),
+                         breadcrumb: [media, "Desk KVM"], destination: .command("desk-kvm.preset", args: ["id": p.id]), kind: .command, symbol: p.safeIcon),
              SearchEntry(id: "desk-kvm:\(p.id)", title: p.name, keywords: ["desk kvm", "kvm", "edit", "preset"],
-                         breadcrumb: [presenting, "Desk KVM"], destination: .page("deskKvm"), anchor: "desk-kvm:\(p.id)", kind: .workspace, symbol: p.safeIcon)]
+                         breadcrumb: [media, "Desk KVM"], destination: .page("deskKvm"), anchor: "desk-kvm:\(p.id)", kind: .workspace, symbol: p.safeIcon)]
         }
     }
 
@@ -295,9 +303,9 @@ public enum SearchCatalog {
     public static func workspaceEntries(_ workspaces: [Workspace]) -> [SearchEntry] {
         workspaces.flatMap { w -> [SearchEntry] in
             [SearchEntry(id: "workspace.run:\(w.id)", title: "Run \(w.name)", keywords: ["workspace", "open apps", "arrange windows", w.name],
-                         breadcrumb: [presenting, "Workspaces"], destination: .command("workspace.run", args: ["id": w.id]), kind: .workspace, symbol: "play.rectangle"),
+                         breadcrumb: [desktop, "Workspaces"], destination: .command("workspace.run", args: ["id": w.id]), kind: .workspace, symbol: "play.rectangle"),
              SearchEntry(id: "workspace:\(w.id)", title: w.name, keywords: ["workspace", "edit", "apps"],
-                         breadcrumb: [presenting, "Workspaces"], destination: .page("workspaces"), anchor: "workspace:\(w.id)", kind: .workspace, symbol: "rectangle.3.group")]
+                         breadcrumb: [desktop, "Workspaces"], destination: .page("workspaces"), anchor: "workspace:\(w.id)", kind: .workspace, symbol: "rectangle.3.group")]
         }
     }
 

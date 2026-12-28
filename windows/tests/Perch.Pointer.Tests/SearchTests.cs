@@ -124,7 +124,7 @@ public class SearchTests
         foreach (var e in SearchCatalog.All)
         {
             if (e.Destination.Kind == SearchDestinationKind.Page) Assert.True(SearchCatalog.WindowsPageIds.ContainsKey(e.Destination.Name!), $"no Windows page for {e.Destination.Name}");
-            if (e.Destination.Kind == SearchDestinationKind.Hub) Assert.Contains(e.Destination.Name, new[] { "presenting", "shared", "devices" });
+            if (e.Destination.Kind == SearchDestinationKind.Hub) Assert.Contains(e.Destination.Name, new[] { "presenting", "input", "desktop", "media", "perch", "devices" });
         }
         // And every Windows page id is one a page really has (the ids in the Windows projects).
         Assert.Equal("pointer.shared.keepawake", SearchCatalog.WindowsPageIds["keepAwake"]);

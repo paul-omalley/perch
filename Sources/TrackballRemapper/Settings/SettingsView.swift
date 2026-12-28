@@ -314,9 +314,9 @@ final class SettingsNavigation: ObservableObject {
     func goHome() { back() }
     var homeTitle: String { backTitle }
 
-    /// Opens the Presenting, Shared settings or Your devices hub (Command-Option-1, 2, 3).
+    /// Opens a hub by its place on Home (Command-Option-1 to 6).
     func openHubByNumber(_ n: Int) {
-        let hubs: [HomeHub] = [.presenting, .shared, .devices]
+        let hubs = HomeHub.allCases
         if hubs.indices.contains(n - 1) { openHub(hubs[n - 1]) }
     }
 
@@ -388,10 +388,29 @@ final class NavDirection {
     var forward = true
 }
 
-/// The three groups on Home.
-enum HomeHub: String {
-    case presenting, shared, devices
-    var title: String { switch self { case .presenting: return "Presenting"; case .shared: return "Shared settings"; case .devices: return "Your devices" } }
+/// The groups on Home, in the order they are listed.
+enum HomeHub: String, CaseIterable {
+    case devices, input, presenting, desktop, media, perch
+    var title: String {
+        switch self {
+        case .devices: return SearchCatalog.devices
+        case .input: return SearchCatalog.input
+        case .presenting: return SearchCatalog.presenting
+        case .desktop: return SearchCatalog.desktop
+        case .media: return SearchCatalog.media
+        case .perch: return SearchCatalog.perch
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .devices: return "computermouse"
+        case .input: return "keyboard"
+        case .presenting: return "sparkles.rectangle.stack"
+        case .desktop: return "rectangle.3.group"
+        case .media: return "speaker.wave.2"
+        case .perch: return "gearshape"
+        }
+    }
 }
 
 /// The shell's content column: Home, a device's pages (under the device's top app bar), or Perch's own settings. Moving between screens slides:

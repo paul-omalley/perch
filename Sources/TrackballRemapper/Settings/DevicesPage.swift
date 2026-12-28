@@ -3,7 +3,7 @@ import RemapperCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Home: three hubs (Presenting, Shared settings, Your devices) with a line on what each is doing, and a row of quick switches for the things
+/// Home: the hubs (`HomeHub`) with a line on what each is doing, and a row of quick switches for the things
 /// you flip all day. Choosing a hub opens its page; a device can be opened straight from its card.
 struct HomeView: View {
     @ObservedObject var store: SettingsStore
@@ -14,45 +14,60 @@ struct HomeView: View {
     var body: some View {
         switch nav.hub {
         case nil: landing
-        case .presenting?:
-            HubPage(title: "Presenting", detail: "Tools for showing your screen.", nav: nav) {
-                HubGroup("Screen tools") {
-                    HubTile("Effects", "Spotlight, magnifier and the cursor ring", "circle.dashed") { nav.openEffects() }
+        case .input?:
+            HubPage(title: SearchCatalog.input, detail: "What every mouse and keyboard starts from, and tools to check them.", nav: nav) {
+                HubGroup("Pointer") {
+                    HubTile("Pointer Speed", "How fast the pointer goes when slowed", "cursorarrow.motionlines") { nav.openPointer() }
+                    HubTile("Wheel & Scrolling", "Direction, smooth scrolling and ball scroll", "arrow.up.and.down.circle") { nav.openWheel() }
                     HubTile("Pointer tools", "Cursor wrap, auto hide and Mouse Jump", "cursorarrow.rays") { nav.openPresenting(.pointerTools) }
                     HubTile("Find my pointer", "Double tap a key to light up where the pointer is", "flashlight.on.fill") { nav.openPresenting(.pointerTools, anchor: "find.toggle") }
+                }
+                HubGroup("Keys") {
+                    HubTile("Keyboard", "Make Caps Lock or another key a Hyper key", "keyboard.badge.ellipsis") { nav.openPresenting(.keyboard) }
+                    HubTile("Macros", "Lists of keys, text and clicks a button can play", "list.bullet.rectangle") { nav.openMacros() }
+                    HubTile("Key Tester", "See every key, repeat speed and bouncing on any keyboard", "keyboard.badge.eye") { nav.openKeyTester() }
+                    HubTile("Typing Test", "Words a minute, accuracy and the keys you miss", "text.cursor") { nav.openTypingTest() }
+                }
+            }
+        case .presenting?:
+            HubPage(title: SearchCatalog.presenting, detail: "Tools for showing your screen.", nav: nav) {
+                HubGroup("Screen tools") {
+                    HubTile("Effects", "Spotlight, magnifier and the cursor ring", "circle.dashed") { nav.openEffects() }
                     HubTile("Zoom and Draw", "Zoom, pan and draw on a still of the screen, and a break timer", "plus.magnifyingglass") { nav.openPresenting(.zoomDraw) }
                     HubTile("Teleprompter", "Your script over everything, at your pace or following your voice", "text.alignleft") { nav.openPresenting(.teleprompter) }
                     HubTile("Talk Timer", "Countdown timer with haptic pacing cues and a private pill", "stopwatch") { nav.openPresenting(.talkTimer) }
-                    HubTile("Desk KVM", "Monitor brightness, contrast, input switching and opt-in Easy-Switch", "display.2") { nav.openPresenting(.deskKvm) }
                 }
-                HubGroup("Keep running") {
-                    HubTile("Keep Awake", "Stop the Mac sleeping, for a time or until you say", "cup.and.saucer") { nav.openPresenting(.keepAwake) }
-                    HubTile("Hide Desktop", "Cover the desktop icons with your wallpaper", "rectangle.dashed") { nav.openPresenting(.desktop, anchor: "desktop.hide") }
-                    HubTile("Focus Dim", "Dim everything but the window you are working in", "moon") { nav.openPresenting(.desktop, anchor: "dim.toggle") }
-                }
-                HubGroup("Camera, sound and keys") {
+                HubGroup("Camera, keys and setups") {
                     HubTile("Mirror", "Your camera in a small window over everything", "person.crop.circle") { nav.openPresenting(.mirror) }
-                    HubTile("Audio", "Switch the speaker and microphone, and keep a device muted", "speaker.wave.2") { nav.openPresenting(.audio) }
                     HubTile("Keystrokes", "Key caps on screen and keyboard sounds", "keyboard") { nav.openKeystrokes() }
-                }
-                HubGroup("Windows") {
-                    HubTile("Always On Top", "Float a live copy of a window above the rest", "pin") { nav.openPresenting(.alwaysOnTop) }
                     HubTile("Scenes", "Switch a bundle of presenting tools and audio devices, then restore everything", "sparkles") { nav.openPresenting(.scenes) }
-                    HubTile("Workspaces", "Open a set of apps and put their windows in place", "rectangle.3.group") { nav.openPresenting(.workspaces) }
                 }
             }
-        case .shared?:
-            HubPage(title: "Shared settings", detail: "Change things here once, then adjust any device on its own pages.", nav: nav) {
+        case .desktop?:
+            HubPage(title: SearchCatalog.desktop, detail: "Arrange windows, tidy the desktop and keep the Mac awake.", nav: nav) {
+                HubGroup("Windows") {
+                    HubTile("Workspaces", "Open a set of apps and put their windows in place", "rectangle.3.group") { nav.openPresenting(.workspaces) }
+                    HubTile("Always On Top", "Float a live copy of a window above the rest", "pin") { nav.openPresenting(.alwaysOnTop) }
+                }
+                HubGroup("Screen and power") {
+                    HubTile("Hide Desktop", "Cover the desktop icons with your wallpaper", "rectangle.dashed") { nav.openPresenting(.desktop, anchor: "desktop.hide") }
+                    HubTile("Focus Dim", "Dim everything but the window you are working in", "moon") { nav.openPresenting(.desktop, anchor: "dim.toggle") }
+                    HubTile("Keep Awake", "Stop the Mac sleeping, for a time or until you say", "cup.and.saucer") { nav.openPresenting(.keepAwake) }
+                }
+            }
+        case .media?:
+            HubPage(title: SearchCatalog.media, detail: "Speakers, microphones and monitors.", nav: nav) {
                 HubGroup(nil) {
-                HubTile("Pointer Speed", "How fast the pointer goes when slowed", "cursorarrow.motionlines") { nav.openPointer() }
-                HubTile("Wheel & Scrolling", "Direction, smooth scrolling and ball scroll", "arrow.up.and.down.circle") { nav.openWheel() }
-                HubTile("Macros", "Lists of keys, text and clicks a button can play", "list.bullet.rectangle") { nav.openMacros() }
-                HubTile("Keyboard", "Make Caps Lock or another key a Hyper key", "keyboard.badge.ellipsis") { nav.openPresenting(.keyboard) }
-                HubTile("Key Tester", "See every key, repeat speed and bouncing on any keyboard", "keyboard.badge.eye") { nav.openKeyTester() }
-                HubTile("Typing Test", "Words a minute, accuracy and the keys you miss", "text.cursor") { nav.openTypingTest() }
-                HubTile("Automation", "Stream Deck, Shortcuts, scripts and links", "bolt.horizontal") { nav.openAutomation() }
-                HubTile("Backup & Sync", "Back up, and keep your Macs in step", "arrow.triangle.2.circlepath") { nav.openBackup() }
-                HubTile("Perch Settings", "Permissions, appearance and startup", "gearshape") { nav.openPerchSettings() }
+                    HubTile("Audio", "Switch the speaker and microphone, and keep a device muted", "speaker.wave.2") { nav.openPresenting(.audio) }
+                    HubTile("Desk KVM", "Monitor brightness, contrast, input switching and opt-in Easy-Switch", "display.2") { nav.openPresenting(.deskKvm) }
+                }
+            }
+        case .perch?:
+            HubPage(title: SearchCatalog.perch, detail: "Automation, backup and Perch's own settings.", nav: nav) {
+                HubGroup(nil) {
+                    HubTile("Automation", "Stream Deck, Shortcuts, scripts and links", "bolt.horizontal") { nav.openAutomation() }
+                    HubTile("Backup & Sync", "Back up, and keep your Macs in step", "arrow.triangle.2.circlepath") { nav.openBackup() }
+                    HubTile("Perch Settings", "Permissions, appearance and startup", "gearshape") { nav.openPerchSettings() }
                 }
             }
         case .devices?:

@@ -70,7 +70,7 @@ public enum ShellLayout {
     public enum Column: CaseIterable, Hashable, Sendable {
         /// A page of settings rows (most pages).
         case form
-        /// A hub: Presenting, Shared settings, Your devices.
+        /// A hub page.
         case hub
         /// Backup & Sync.
         case backup
@@ -80,12 +80,17 @@ public enum ShellLayout {
 
     /// The widest a page's content gets, in points.
     public static func contentMaxWidth(for column: Column) -> CGFloat {
-        switch column {
-        case .form: return 704
-        case .hub: return 980
-        case .backup: return 820
-        case .wide: return 1100
-        }
+        // Pages widen with the window; this only stops rows running the length of a very wide display.
+        2400
+    }
+
+    /// The narrowest a column of settings sections can be.
+    public static let sectionColumnMinimum: CGFloat = 520
+
+    /// How many columns of sections a page this wide takes: one to three.
+    public static func sectionColumns(forWidth width: CGFloat, spacing: CGFloat) -> Int {
+        guard width.isFinite, width > 0 else { return 1 }
+        return min(max(Int((width + spacing) / (sectionColumnMinimum + spacing)), 1), 3)
     }
 
     /// The content's width in `available` points: all of it up to the column, never more, never below 0.
