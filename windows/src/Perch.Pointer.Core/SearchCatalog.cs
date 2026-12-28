@@ -309,7 +309,7 @@ public static class SearchCatalog
     /// for scripts, so those two are left out (the settings themselves are found as settings).
     /// </summary>
     public static IReadOnlyList<AutomationCommandInfo> RunnableCommands() =>
-        Automation.Commands.Where(c => c.Safety == AutomationSafety.Safe && c.Id is not ("setting.get" or "setting.set" or "teleprompter.speed" or "teleprompter.jump" or "teleprompter.open" or "talk-timer.adjust" or "desk-kvm.brightness" or "desk-kvm.contrast")).ToList();
+        Automation.Commands.Where(c => c.Safety == AutomationSafety.Safe && c.Id is not ("setting.get" or "setting.set" or "teleprompter.speed" or "teleprompter.jump" or "teleprompter.open" or "talk-timer.adjust" or "desk-kvm.brightness" or "desk-kvm.contrast" or "audio.list")).ToList();
 
     /// <summary>The command entries: what the automation commands are called on the Automation page, found by what they do.</summary>
     public static List<SearchEntry> CommandEntries() =>

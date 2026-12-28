@@ -31,6 +31,11 @@ export class MockPerch {
   reset() {
     this.paused = false;
     this.scene = { active: false };
+    this.devices = [
+      { uid: "spk", name: "Speakers", output: true, input: false, defaultOutput: true, mutedOutput: false },
+      { uid: "hp", name: "Headphones", output: true, input: false, defaultOutput: false, mutedOutput: false },
+      { uid: "mic", name: "USB Mic", output: false, input: true, defaultInput: true, mutedInput: false },
+    ];
     this.features = { keepAwake: { on: false }, focusDim: { on: false }, hideDesktop: { on: false }, mirror: { on: false }, keystrokes: { on: true }, cursorRing: { on: true }, cursorWrap: { on: false }, autoHideCursor: { on: false }, spotlight: { on: false } };
     this.pinned = 0;                                // how many windows Always On Top has pinned
     this.breakTimer = null;                         // { minutes } while a break is showing (Perch's real state does not say; the mock keeps it for the tests)
@@ -108,7 +113,7 @@ export class MockPerch {
         const result = this.run(String(request.command || ""), request.args || {});
         if (route === "/v1/command") this.#send(res, result.ok ? 200 : 400, { ...result, ...(result.ok ? { state: this.state() } : {}) });
         else if (!result.ok) return this.#fail(res, 400, "invalid-argument", result.error);
-        else this.#ok(res, { message: result.message, state: this.state() });
+        else this.#ok(res, { message: result.message, ...(result.value ? { value: result.value } : {}), state: this.state() });
         this.emit();
       });
       return;
@@ -153,6 +158,17 @@ export class MockPerch {
       return { ok: true, message: `Scene ${args.name} ${on ? "on" : "off"}` };
     }
     if (["teleprompter.toggle", "teleprompter.toggle-play", "teleprompter.jump"].includes(command)) return { ok: true, message: "Teleprompter" };
+    if (command === "audio.list") return { ok: true, message: `${this.devices.length} audio devices`, value: { devices: this.devices.map((d) => ({ ...d })) } };
+    if (feature === "audio") {
+      const scope = args.scope === "output" || verb === "output" ? "output" : "input";
+      const isDefault = scope === "output" ? "defaultOutput" : "defaultInput", muted = scope === "output" ? "mutedOutput" : "mutedInput";
+      const side = this.devices.filter((d) => d[scope]);
+      const found = args.device ? side.find((d) => d.uid === args.device || d.name.toLowerCase().includes(String(args.device).toLowerCase())) : side.find((d) => d[isDefault]);
+      if (!found) return { ok: false, error: "No such device" };
+      if (verb === "output" || verb === "input") { for (const d of side) d[isDefault] = d === found; }
+      else found[muted] = verb === "toggle-mute" ? !found[muted] : verb === "mute";
+      return { ok: true, message: found.name };
+    }
     if (command === "break.stop") { this.breakTimer = null; return { ok: true, message: "Break timer ended" }; }
     if (command === "workspace.run") {
       const wanted = String(args.id ?? args.name ?? "").trim().toLowerCase();

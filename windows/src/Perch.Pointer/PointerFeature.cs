@@ -256,6 +256,8 @@ public sealed class PointerFeature : IPerchFeature
     public static bool AudioAvailable => Current?.Audio != null;
     public static Perch.Pointer.Core.Audio.AudioMenuModel AudioMenu() => Current?.Audio.MenuModel() ?? Perch.Pointer.Core.Audio.AudioMenuModel.Empty;
     public static IReadOnlyList<Perch.Pointer.Core.Audio.AudioPageRow> AudioRows() => Current?.Audio.DeviceRows() ?? Array.Empty<Perch.Pointer.Core.Audio.AudioPageRow>();
+    public static (bool Ok, string Message, System.Text.Json.Nodes.JsonNode? Value, string? Code) AudioCommand(string verb, string? device, string? scope) =>
+        Current?.Audio.Command(verb, device, scope) ?? (false, "Audio is not available.", null, "unsupported");
     public static string ChooseAudioDefault(string uid, Perch.Pointer.Core.Audio.AudioScope scope) => Current?.Audio.ChooseDefault(uid, scope) ?? "Could not change device";
     public static string SetAudioMuted(bool muted, string uid, Perch.Pointer.Core.Audio.AudioScope scope) => Current?.Audio.SetMuted(muted, uid, scope) ?? "Could not change device";
 

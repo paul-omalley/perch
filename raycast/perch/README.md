@@ -21,6 +21,9 @@ It only runs `perch ...` and reads `--json`; it has no copy of Perch's logic, so
 | Zoom the Screen, Draw on the Screen, Mouse Jump | No window: starts the tool |
 | Start Break Timer (optional minutes), End Break Timer | No window |
 | Pause or Resume Perch, Stop All Macros, Turn Off Keep Awake | No window |
+| Toggle Microphone Mute, Toggle Sound Mute, Audio Devices (choose the output or microphone) | Needs Perch 2.34 |
+| Toggle Teleprompter, Play or Pause Teleprompter | No window |
+| Toggle Scene (type its name), Exit Scene | No window |
 
 Not included on purpose: a menu bar command (Perch has its own), and anything destructive (restore, delete, forget): those stay in Perch and need `--yes` at a terminal.
 

@@ -69,7 +69,7 @@ public class CoreRouteTests
         Assert.Equal("number", minutes["type"]!.GetValue<string>());
         Assert.Equal(1, minutes["min"]!.GetValue<double>()); Assert.Equal(10080, minutes["max"]!.GetValue<double>());
         var guarded = items.Where(i => i!["tier"]!.GetValue<string>() == "guarded").Select(i => i!["id"]!.GetValue<string>()).OrderBy(x => x).ToList();
-        Assert.Equal(new[] { "action.run", "cover.curtain", "cover.edit", "cover.toggle", "desk-kvm.host", "desk-kvm.input", "desk-kvm.preset", "macro.run", "scene.on", "scene.toggle", "teleprompter.load", "workspace.run" }, guarded);
+        Assert.Equal(new[] { "action.run", "audio.input", "audio.output", "audio.toggle-mute", "audio.unmute", "cover.curtain", "cover.edit", "cover.toggle", "desk-kvm.host", "desk-kvm.input", "desk-kvm.preset", "macro.run", "scene.on", "scene.toggle", "teleprompter.load", "workspace.run" }, guarded);
         var key = items.Single(i => i!["id"]!.GetValue<string>() == "setting.set")!["args"]!.AsArray().Single(a => a!["name"]!.GetValue<string>() == "key");
         Assert.True(key!["required"]!.GetValue<bool>()); Assert.Equal(10, key["enum"]!.AsArray().Count);
     }
@@ -309,7 +309,7 @@ public class V1CompatibilityTests
     [Fact]
     public async Task EveryOneOfTheFiftyCommandIdsStillRunsThroughV1()
     {
-        Assert.Equal(80, Automation.Commands.Count);
+        Assert.Equal(86, Automation.Commands.Count);
         foreach (var info in Automation.Commands)
         {
             var args = new JsonObject();

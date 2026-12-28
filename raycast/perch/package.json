@@ -222,6 +222,63 @@
       "subtitle": "Perch",
       "description": "Find any Perch setting; switch the on/off ones",
       "mode": "view"
+    },
+    {
+      "name": "toggle-mic-mute",
+      "title": "Toggle Microphone Mute",
+      "subtitle": "Perch",
+      "description": "Mute or unmute the default microphone",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-sound-mute",
+      "title": "Toggle Sound Mute",
+      "subtitle": "Perch",
+      "description": "Mute or unmute the default output",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-teleprompter",
+      "title": "Toggle Teleprompter",
+      "subtitle": "Perch",
+      "description": "Show or hide the teleprompter",
+      "mode": "no-view"
+    },
+    {
+      "name": "play-teleprompter",
+      "title": "Play or Pause Teleprompter",
+      "subtitle": "Perch",
+      "description": "Play or pause the open script",
+      "mode": "no-view"
+    },
+    {
+      "name": "exit-scene",
+      "title": "Exit Scene",
+      "subtitle": "Perch",
+      "description": "Exit the active scene and restore what it changed",
+      "mode": "no-view"
+    },
+    {
+      "name": "audio-devices",
+      "title": "Audio Devices",
+      "subtitle": "Perch",
+      "description": "Choose the default output or microphone",
+      "mode": "view"
+    },
+    {
+      "name": "toggle-scene",
+      "title": "Toggle Scene",
+      "subtitle": "Perch",
+      "description": "Turn a scene on, or off again",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "name",
+          "type": "text",
+          "placeholder": "Scene name",
+          "required": true
+        }
+      ]
     }
   ],
   "dependencies": {

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { MockPerch } from "../tools/mock-perch.js";
-import { KINDS, PerchClient, PerchOffline, StatePoller, automationFileCandidates, breakSecondsLeft, commandFor, countdown, readAutomation, runtimeAfter, viewFor, EventStream } from "../com.paulomalley.perch.sdPlugin/bin/core.js";
+import { KINDS, PerchClient, PerchOffline, StatePoller, automationFileCandidates, breakSecondsLeft, commandFor, countdown, readAutomation, runtimeAfter, viewFor, EventStream, rotateFor, pushFor } from "../com.paulomalley.perch.sdPlugin/bin/core.js";
 
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), "perch-sd-")), "automation.json");
 const clientFor = (file) => new PerchClient({ readAutomationFile: () => readAutomation([file]), timeoutMs: 1000 });
@@ -419,5 +419,27 @@ test("an old Perch says it needs updating, and a scene button follows what it tu
   const runtime = runtimeAfter("scene", { command: "scene.toggle" }, {}, 0, state);
   assert.equal(viewFor("scene", state, { name: "Live" }, 0, runtime).state, 1);
   assert.equal(viewFor("scene", state, { name: "s1" }).state, 1);
+});
+
+test("an audio button mutes, chooses a device and lights from the device list", async () => {
+  const file = tmp();
+  const mock = await new MockPerch({ file }).start();
+  const client = clientFor(file);
+  try {
+    assert.equal((await client.state()).audio, undefined);
+    client.wantsAudio = true;
+    let state = await client.state();
+    assert.equal(viewFor("audio", state, {}).state, 0);
+    const press = commandFor("audio", {});
+    await client.command(press.command, press.args);
+    state = await client.state();
+    assert.equal(viewFor("audio", state, {}).title, "Mic\nmuted");
+    assert.equal(viewFor("audio", state, { mode: "output", device: "Speakers" }).state, 1);
+    assert.deepEqual(rotateFor("audio", { mode: "output" }, state, 1), { command: "audio.output", args: { device: "hp" } });
+    assert.deepEqual(rotateFor("audio", {}, state, -1), { command: "audio.mute", args: { scope: "input" } });
+    assert.deepEqual(rotateFor("teleprompter", {}, state, -2), { command: "teleprompter.jump", args: { sentences: -2 } });
+    assert.deepEqual(pushFor("teleprompter", {}), { command: "teleprompter.toggle-play", args: {} });
+    assert.ok(commandFor("audio", { mode: "output" }).error);
+  } finally { await mock.stop(); }
 });
 

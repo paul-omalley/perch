@@ -2,7 +2,7 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { posix, win32 } from "node:path";
 
 /** Exit codes of `perch` and what to say about them (perch help exit-codes). */
 const EXIT_MESSAGES: Record<number, string> = {
@@ -41,6 +41,7 @@ export interface RunResult {
 /** The places the tool usually is, in the order to try them. `explicit` is the preference, if the person set one. */
 export function candidatePaths(explicit: string | undefined, platform: string = process.platform, home: string = homedir()): string[] {
   const list: string[] = [];
+  const { join } = platform === "win32" ? win32 : posix; // the paths of the platform asked about
   if (explicit && explicit.trim()) list.push(explicit.trim().replace(/^~(?=\/|$)/, home));
   if (platform === "win32") {
     const local = process.env.LOCALAPPDATA ?? join(home, "AppData", "Local");
@@ -66,9 +67,11 @@ export function findPerch(explicit: string | undefined, exists: (p: string) => b
 
 export function run(bin: string, args: string[], opts: { env?: Record<string, string>; timeoutMs?: number } = {}): Promise<RunResult> {
   return new Promise((resolve, reject) => {
+    // A script (the tests' stand-in for perch) is run with node: Windows cannot execute one directly.
+    const script = bin.endsWith(".mjs");
     execFile(
-      bin,
-      args,
+      script ? process.execPath : bin,
+      script ? [bin, ...args] : args,
       { env: { ...process.env, ...(opts.env ?? {}) }, timeout: opts.timeoutMs ?? 60_000, maxBuffer: 16 * 1024 * 1024, windowsHide: true },
       (error, stdout, stderr) => {
         if (error && (error as NodeJS.ErrnoException).code === "ENOENT") {

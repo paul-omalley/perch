@@ -2,7 +2,7 @@
 // The logic is in core.js (so it can be tested without a Stream Deck) and the pictures in icons.js.
 
 import streamDeck, { SingletonAction } from "@elgato/streamdeck";
-import { EventStream, KINDS, PerchClient, PerchOffline, StatePoller, commandFor, runtimeAfter, viewFor } from "./core.js";
+import { EventStream, KINDS, PerchClient, PerchOffline, StatePoller, commandFor, pushFor, rotateFor, runtimeAfter, viewFor } from "./core.js";
 import { GLYPH_NAMES, dataUrl, keySvg } from "./icons.js";
 
 const client = new PerchClient();
@@ -10,7 +10,7 @@ let latest = null;                                   // the last state from Perc
 const buttons = new Map();                           // action id -> { action, kind, settings, runtime, shown } (runtime: what the button remembers, such as a break it started)
 const GLYPH_FOR = { keyCaps: "keystrokes", keySound: "keystrokes", keepAwake: "keepAwake", focusDim: "focusDim", hideDesktop: "hideDesktop", mirror: "mirror", keystrokes: "keystrokes",
                     cursorRing: "cursorRing", cursorWrap: "cursorWrap", autoHideCursor: "autoHideCursor", spotlight: "spotlight", alwaysOnTop: "alwaysOnTop",
-                    zoom: "zoom", draw: "draw", mouseJump: "mouseJump", breakTimer: "breakTimer", workspace: "workspace", pause: "pause", scrollDirection: "scrollDirection", smoothScroll: "smoothScroll", runAction: "runAction", command: "command", scene: "scene", teleprompter: "teleprompter" };
+                    zoom: "zoom", draw: "draw", mouseJump: "mouseJump", breakTimer: "breakTimer", workspace: "workspace", pause: "pause", scrollDirection: "scrollDirection", smoothScroll: "smoothScroll", runAction: "runAction", command: "command", scene: "scene", teleprompter: "teleprompter", audio: "audio" };
 for (const g of Object.values(GLYPH_FOR)) if (!GLYPH_NAMES.includes(g)) throw new Error(`No drawing for ${g}`);
 
 /** Draw one button for the current state, sending Stream Deck only what changed. */
@@ -21,6 +21,10 @@ function render(button, now = Date.now()) {
   if (key === shown.key) return;
   button.shown = { key };
   const { action } = button;
+  if (action.isDial?.()) {
+    action.setFeedback({ title: KINDS[button.kind].label, value: view.title.replace("\n", " ") });
+    return;
+  }
   if (!action.isKey()) return;
   if (view.offline !== shown.offline) {
     // Offline: a greyed picture. Back online: let the manifest's own pictures show again.
@@ -44,6 +48,7 @@ function makeAction(kindName) {
 
     onWillAppear(ev) {
       buttons.set(ev.action.id, { action: ev.action, kind: kindName, settings: ev.payload.settings ?? {}, runtime: {}, shown: null });
+      if (kindName === "audio") client.wantsAudio = true;
       poller.start();
       events.start();
       render(buttons.get(ev.action.id));
@@ -51,6 +56,7 @@ function makeAction(kindName) {
 
     onWillDisappear(ev) {
       buttons.delete(ev.action.id);
+      client.wantsAudio = [...buttons.values()].some((b) => b.kind === "audio");
       if (buttons.size === 0) { poller.stop(); events.stop(); }
     }
 
@@ -65,6 +71,12 @@ function makeAction(kindName) {
 
     // The settings panel has no token, so it asks the plugin for the list of workspaces.
     async onSendToPlugin(ev) {
+      if (ev.payload?.event === "getDevices") {
+        let devices = [];
+        try { devices = await client.audioDevices(); } catch { /* not running: the panel keeps what is saved */ }
+        await streamDeck.ui.sendToPropertyInspector({ event: "devices", devices });
+        return;
+      }
       if (ev.payload?.event !== "getWorkspaces") return;
       let workspaces = [];
       try { workspaces = await client.workspaces(); } catch { /* not running: the panel keeps what is saved */ }
@@ -74,10 +86,24 @@ function makeAction(kindName) {
     async onKeyDown(ev) {
       const button = buttons.get(ev.action.id);
       const settings = button?.settings ?? ev.payload.settings ?? {};
-      const request = commandFor(kindName, settings, latest, button?.runtime);
+      await this.send(ev.action, button, commandFor(kindName, settings, latest, button?.runtime));
+    }
+
+    async onDialDown(ev) {
+      const button = buttons.get(ev.action.id);
+      await this.send(ev.action, button, pushFor(kindName, button?.settings ?? ev.payload.settings ?? {}, latest));
+    }
+
+    async onDialRotate(ev) {
+      const button = buttons.get(ev.action.id);
+      const request = rotateFor(kindName, button?.settings ?? ev.payload.settings ?? {}, latest, ev.payload.ticks);
+      if (request) await this.send(ev.action, button, request);
+    }
+
+    async send(action, button, request) {
       if (request.error) {
         streamDeck.logger.warn(`${kindName}: ${request.error}`);
-        await ev.action.showAlert();
+        await action.showAlert();
         return;
       }
       try {
@@ -86,14 +112,14 @@ function makeAction(kindName) {
           if (button) button.runtime = runtimeAfter(kindName, request, button.runtime, Date.now(), reply.state);
           if (reply.state) latest = reply.state;
           renderAll();
-          await ev.action.showOk();
+          await action.showOk?.();
         } else {
           streamDeck.logger.warn(`${request.command}: ${reply.error ?? "refused"}`);
-          await ev.action.showAlert();
+          await action.showAlert();
         }
       } catch (error) {
         if (!(error instanceof PerchOffline)) streamDeck.logger.error(`${request.command}: ${error}`);
-        await ev.action.showAlert();
+        await action.showAlert();
       }
       poller.refreshNow();
     }

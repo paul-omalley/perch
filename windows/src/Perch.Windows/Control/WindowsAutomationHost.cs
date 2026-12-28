@@ -193,6 +193,11 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             case "always-on-top": return AlwaysOnTop(verb);
             case "scene": return RunScene(verb, inv);
             case "talk-timer": return RunTalkTimer(verb, inv);
+            case "audio":
+            {
+                var (ok, message, value, code) = PointerFeature.AudioCommand(verb, inv.String("device"), inv.String("scope"));
+                return ok ? AutomationResult.Done(message, value) : AutomationResult.Bad(message, code);
+            }
             case "desk-kvm":
                 _ = Task.Run(() => ExecuteDeskKvmBackgroundAsync(inv));
                 return AutomationResult.Done($"Running {inv.Command}");

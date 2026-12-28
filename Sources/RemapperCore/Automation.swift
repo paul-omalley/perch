@@ -144,6 +144,12 @@ public enum Automation {
         list.append(AutomationCommandInfo(id: "setting.get", title: "Read a setting", safety: .safe, args: ["key"], summary: "Read one of the settings Perch lets automation use"))
         list.append(AutomationCommandInfo(id: "setting.set", title: "Change a setting", safety: .safe, args: ["key", "value"], summary: "Change one of the settings Perch lets automation use"))
         list.append(AutomationCommandInfo(id: "action.run", title: "Run a button action", safety: .guarded, args: ["id"], summary: "Run any action from the catalogue, for example snapLeft"))
+        list.append(AutomationCommandInfo(id: "audio.list", title: "List the audio devices", safety: .safe, summary: "Every audio device, which are the defaults and which are muted"))
+        list.append(AutomationCommandInfo(id: "audio.mute", title: "Mute a microphone or output", safety: .safe, args: ["scope", "device"], summary: "Mute the default microphone, or the device and scope given (scope is input or output)"))
+        list.append(AutomationCommandInfo(id: "audio.unmute", title: "Unmute a microphone or output", safety: .guarded, args: ["scope", "device"], summary: "Unmute the default microphone, or the device and scope given"))
+        list.append(AutomationCommandInfo(id: "audio.toggle-mute", title: "Mute or unmute", safety: .guarded, args: ["scope", "device"], summary: "Toggle the mute of the default microphone, or of the device and scope given"))
+        list.append(AutomationCommandInfo(id: "audio.output", title: "Choose the output", safety: .guarded, args: ["device"], summary: "Make a device the default output, by name or id"))
+        list.append(AutomationCommandInfo(id: "audio.input", title: "Choose the microphone", safety: .guarded, args: ["device"], summary: "Make a device the default microphone, by name or id"))
         list.append(AutomationCommandInfo(id: "workspace.run", title: "Run a workspace", safety: .guarded, args: ["id", "name"], summary: "Open a workspace's apps and put their windows in place, by its id or name"))
         list.append(AutomationCommandInfo(id: "macro.run", title: "Run a macro", safety: .guarded, args: ["id"], summary: "Run a macro by its id or name"))
         return list
@@ -332,6 +338,9 @@ public enum Automation {
         case "workspace" where positional.count >= 3 && positional[1].lowercased() == "run":
             args["name"] = .string(positional[2...].joined(separator: " "))
             return AutomationInvocation(command: "workspace.run", args: args)
+        case "audio" where positional.count >= 3:
+            args["device"] = .string(positional.dropFirst(2).joined(separator: " "))
+            return AutomationInvocation(command: "audio.\(positional[1].lowercased())", args: args)
         case "scene" where positional.count >= 3 && (positional[1].lowercased() == "on" || positional[1].lowercased() == "toggle"):
             args["name"] = .string(positional[2...].joined(separator: " "))
             return AutomationInvocation(command: "scene.\(positional[1].lowercased())", args: args)

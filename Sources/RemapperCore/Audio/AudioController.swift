@@ -137,10 +137,72 @@ public final class AudioController {
     public var defaultInput: String? { hardware.defaultUID(.input) }
 
     /// Whether a microphone is silent right now, as it reports itself; nil when it is not there or cannot say.
-    public func inputMuted(uid: String) -> Bool? {
-        guard let device = hardware.devices().first(where: { $0.uid == uid }), device.has(.input) else { return nil }
-        let level = hardware.level(AudioKey(uid: uid, scope: .input))
-        switch device.muteControl(for: .input) {
+    public func inputMuted(uid: String) -> Bool? { silent(uid: uid, scope: .input) }
+
+    /// One of the audio.* automation commands. `device` is a device's id, its name or the part of a name only one device has; without it
+    /// mute, unmute and toggle-mute act on the default device. They act on the microphone unless `scope` is "output".
+    public func command(_ verb: String, device: String? = nil, scope: String? = nil) -> Result<AutomationReply, AutomationError> {
+        let devices = hardware.devices()
+        if verb == "list" {
+            return .success(AutomationReply("\(devices.count) audio \(devices.count == 1 ? "device" : "devices")", value: listValue(devices)))
+        }
+        let on: AudioScope
+        if verb == "output" || verb == "input" { on = verb == "output" ? .output : .input }
+        else if !["mute", "unmute", "toggle-mute"].contains(verb) { return .failure(AutomationError("Audio has no \"\(verb)\".", kind: .notFound)) }
+        else if (scope ?? "").isEmpty || scope?.lowercased() == "input" { on = .input }
+        else if scope?.lowercased() == "output" { on = .output }
+        else { return .failure(AutomationError("scope is input or output.", kind: .invalid)) }
+
+        let wanted = (device ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let pool = devices.filter { $0.has(on) }
+        var found: [AudioDevice]
+        if wanted.isEmpty {
+            if verb == "output" || verb == "input" { return .failure(AutomationError("audio.\(verb) needs a device.", kind: .invalid)) }
+            let current = hardware.defaultUID(on)
+            found = pool.filter { $0.uid == current }
+            if found.isEmpty { return .failure(AutomationError(on == .output ? "There is no default output." : "There is no default microphone.", kind: .notFound)) }
+        } else {
+            found = pool.filter { $0.uid == wanted || $0.name.lowercased() == wanted.lowercased() }
+            if found.isEmpty { found = pool.filter { $0.name.lowercased().contains(wanted.lowercased()) } }
+            if found.isEmpty { return .failure(AutomationError("No \(on == .output ? "output" : "microphone") called \"\(wanted)\".", kind: .notFound)) }
+            if found.count > 1 { return .failure(AutomationError("More than one device fits \"\(wanted)\".", kind: .ambiguous)) }
+        }
+        let uid = found[0].uid
+
+        let message: String
+        if verb == "output" || verb == "input" {
+            message = chooseDefault(uid: uid, scope: on)
+        } else {
+            var mute = verb == "mute"
+            if verb == "toggle-mute" {
+                guard let now = silent(uid: uid, scope: on) else { return .failure(AutomationError("\(found[0].name) does not say whether it is muted.", kind: .failed)) }
+                mute = !now
+            }
+            message = setMuted(mute, uid: uid, scope: on)
+        }
+        return Self.isFailure(message) ? .failure(AutomationError(message, kind: .failed)) : .success(AutomationReply(message))
+    }
+
+    private func listValue(_ devices: [AudioDevice]) -> JSONValue {
+        let output = hardware.defaultUID(.output), input = hardware.defaultUID(.input)
+        return .object(["devices": .array(devices.map { d in
+            var o: [String: JSONValue] = ["uid": .string(d.uid), "name": .string(d.name), "output": .bool(d.hasOutput), "input": .bool(d.hasInput)]
+            if d.hasOutput {
+                o["defaultOutput"] = .bool(d.uid == output)
+                if let m = silent(uid: d.uid, scope: .output) { o["mutedOutput"] = .bool(m) }
+            }
+            if d.hasInput {
+                o["defaultInput"] = .bool(d.uid == input)
+                if let m = silent(uid: d.uid, scope: .input) { o["mutedInput"] = .bool(m) }
+            }
+            return .object(o)
+        })])
+    }
+
+    private func silent(uid: String, scope: AudioScope) -> Bool? {
+        guard let device = hardware.devices().first(where: { $0.uid == uid }), device.has(scope) else { return nil }
+        let level = hardware.level(AudioKey(uid: uid, scope: scope))
+        switch device.muteControl(for: scope) {
         case .mute: return level.muted
         case .volumeOnly: return level.volume.map { $0 == 0 }
         default: return nil

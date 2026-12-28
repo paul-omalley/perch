@@ -49,6 +49,7 @@ export class PerchClient {
     this.fetch = fetchImpl;
     this.timeoutMs = timeoutMs;
     this.automation = null;
+    this.wantsAudio = false;                                 // set while there is an Audio button to draw
   }
 
   async #request(method, route, body) {
@@ -90,7 +91,18 @@ export class PerchClient {
   async state() {
     const { status, json } = await this.#withRetry("GET", "/v2/state");
     if (status !== 200 || !json.ok) throw new PerchOffline(`Perch answered ${status}`, { outdated: status === 404 });
-    return json.data;
+    if (!this.wantsAudio) return json.data;
+    // The devices are not part of Perch's state, so they are asked for only when a button shows them. A Perch without audio
+    // commands (before 2.34) just leaves them out.
+    const audio = await this.audioDevices().catch(() => null);
+    return { ...json.data, ...(audio ? { audio } : {}) };
+  }
+
+  /** The audio devices: [{ uid, name, output, input, defaultOutput, defaultInput, mutedOutput, mutedInput }]. */
+  async audioDevices() {
+    const { status, json } = await this.#withRetry("POST", "/v2/command", { command: "audio.list", args: {} });
+    if (status !== 200 || !json.ok) throw new PerchOffline(`Perch answered ${status}`);
+    return json.data?.value?.devices ?? [];
   }
 
   /** Run a command. Returns { ok, message, error, state }. Throws PerchOffline when Perch cannot be reached. */
@@ -229,6 +241,7 @@ export const KINDS = {
   workspace:   { id: "com.paulomalley.perch.workspace",   label: "Workspace" },
   scene:       { id: "com.paulomalley.perch.scene",       label: "Scene" },
   teleprompter: { id: "com.paulomalley.perch.teleprompter", label: "Teleprompter" },
+  audio:       { id: "com.paulomalley.perch.audio",       label: "Audio" },
   pause:       { id: "com.paulomalley.perch.pause",       label: "Pause Perch",  prefix: "perch" },
   scrollDirection: { id: "com.paulomalley.perch.scrolldirection", label: "Scroll Direction" },
   smoothScroll:    { id: "com.paulomalley.perch.smoothscroll",    label: "Smooth Scrolling" },
@@ -243,6 +256,17 @@ export const TELEPROMPTER_PRESSES = {
   next: { title: "Next\nsection", command: "teleprompter.jump", args: { sections: 1 } },
   back: { title: "Previous\nsection", command: "teleprompter.jump", args: { sections: -1 } },
 };
+
+/** What an Audio button can be: a mute, or choosing a default device. */
+const AUDIO_MODES = {
+  micMute:    { title: "Mic",    scope: "input",  mute: true },
+  outputMute: { title: "Sound",  scope: "output", mute: true },
+  output:     { title: "Output", scope: "output", command: "audio.output" },
+  input:      { title: "Input",  scope: "input",  command: "audio.input" },
+};
+const audioMode = (settings) => AUDIO_MODES[settings.mode] ?? AUDIO_MODES.micMute;
+const defaultDevice = (devices, scope) => devices?.find((d) => d[scope === "output" ? "defaultOutput" : "defaultInput"]);
+const sameDevice = (d, wanted) => d.uid === wanted || d.name.toLowerCase().includes(wanted.toLowerCase());
 
 export const SCROLL_DIRECTIONS = ["natural", "traditional", "system"];
 const SCROLL_TITLES = { natural: "Natural", traditional: "Traditional", system: "System" };
@@ -307,6 +331,17 @@ export function viewFor(kindName, state, settings = {}, now = Date.now(), runtim
       const active = state.scene?.active && name !== "" ? [state.scene.name, state.scene.id] : [];
       const on = active.some((v) => v && [name, runtime.sceneName].some((w) => w && String(v).toLowerCase() === w.toLowerCase()));
       return { state: on ? 1 : 0, title: name || "Scene", offline: false };
+    }
+    case "audio": {
+      const mode = audioMode(settings);
+      const current = defaultDevice(state.audio, mode.scope);
+      if (mode.mute) {
+        const muted = current?.[mode.scope === "output" ? "mutedOutput" : "mutedInput"];
+        return { state: muted ? 1 : 0, title: muted === undefined ? mode.title : `${mode.title}\n${muted ? "muted" : "on"}`, offline: false };
+      }
+      const wanted = String(settings.device || "").trim();
+      const on = !!(wanted && current && sameDevice(current, wanted));
+      return { state: on ? 1 : 0, title: wanted ? wanted.slice(0, 12) : mode.title, offline: false };
     }
     case "teleprompter":
       return { state: 0, title: (TELEPROMPTER_PRESSES[settings.press] ?? TELEPROMPTER_PRESSES.show).title, offline: false };
@@ -394,6 +429,12 @@ export function commandFor(kindName, settings = {}, state = null, runtime = {}, 
       const name = String(settings.name || "").trim();
       return name ? { command: "scene.toggle", args: { name } } : { error: "Set a scene in the button's settings" };
     }
+    case "audio": {
+      const mode = audioMode(settings);
+      if (mode.mute) return { command: "audio.toggle-mute", args: { scope: mode.scope } };
+      const device = String(settings.device || "").trim();
+      return device ? { command: mode.command, args: { device } } : { error: "Choose a device in the button's settings" };
+    }
     case "teleprompter": {
       const { command, args } = TELEPROMPTER_PRESSES[settings.press] ?? TELEPROMPTER_PRESSES.show;
       return { command, args };
@@ -427,4 +468,26 @@ export function commandFor(kindName, settings = {}, state = null, runtime = {}, 
     default:
       return { error: "Unknown button" };
   }
+}
+
+/** What turning a dial should send (ticks is negative to the left), or null when there is nothing to do. */
+export function rotateFor(kindName, settings = {}, state = null, ticks = 0) {
+  if (!ticks) return null;
+  if (kindName === "teleprompter") return { command: "teleprompter.jump", args: { sentences: ticks } };
+  if (kindName !== "audio") return null;
+  const mode = audioMode(settings);
+  if (mode.mute) return { command: ticks > 0 ? "audio.unmute" : "audio.mute", args: { scope: mode.scope } };
+  const devices = (state?.audio ?? []).filter((d) => d[mode.scope]);
+  if (devices.length < 2) return null;
+  const at = Math.max(devices.indexOf(defaultDevice(devices, mode.scope)), 0);
+  const next = devices[(((at + ticks) % devices.length) + devices.length) % devices.length];
+  return { command: mode.command, args: { device: next.uid } };
+}
+
+/** What pushing a dial should send. The same as a key, except that the teleprompter's plays or pauses. */
+export function pushFor(kindName, settings = {}, state = null) {
+  if (kindName === "teleprompter") return { command: "teleprompter.toggle-play", args: {} };
+  const mode = audioMode(settings);
+  if (kindName === "audio" && !mode.mute && !String(settings.device || "").trim()) return { command: "audio.toggle-mute", args: { scope: mode.scope } };
+  return commandFor(kindName, settings, state);
 }

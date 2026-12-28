@@ -245,3 +245,13 @@ test("the workspace panel is given Perch's list", async () => {
   assert.equal(reply.payload.workspaces[0].name, "Morning setup");
 });
 
+test("turning a teleprompter dial moves by sentences", async () => {
+  const dial = { action: KINDS.teleprompter.id, context: ctx("dial"), device: "dev1" };
+  send({ event: "willAppear", ...dial, payload: { settings: {}, coordinates: { column: 0, row: 0 }, controller: "Encoder", isInMultiAction: false } });
+  await waitFor((m) => m.event === "setFeedback" && m.context === ctx("dial"));
+  send({ event: "dialRotate", ...dial, payload: { settings: {}, coordinates: { column: 0, row: 0 }, controller: "Encoder", ticks: -2, pressed: false } });
+  const started = Date.now();
+  while (mock.log.at(-1)?.command !== "teleprompter.jump" && Date.now() - started < 3000) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(mock.log.at(-1), { command: "teleprompter.jump", args: { sentences: -2 } });
+});
+
