@@ -69,6 +69,22 @@ final class DdcMonitorBridge: @unchecked Sendable {
         }
     }
 
+    /// What the monitor says its value is now (as a percentage), to check a write.
+    func readPercent(displayID: String, vcp: UInt8) async -> Int? {
+        await withCheckedContinuation { cont in
+            queue.async { [weak self] in
+                guard let self else { cont.resume(returning: nil); return }
+                usleep(150_000)
+                let value: Int? = self.withEntries { entries in
+                    guard let entry = entries.first(where: { $0.id.caseInsensitiveCompare(displayID) == .orderedSame }),
+                          let read = self.readVcp(entry.service, code: vcp) else { return nil }
+                    return DdcInputs.scaleRawToPercent(read.current, max: read.max)
+                }
+                cont.resume(returning: value)
+            }
+        }
+    }
+
     private func writePercent(displayID: String, vcp: UInt8, percent: Int) async -> Bool {
         await withCheckedContinuation { cont in
             queue.async { [weak self] in

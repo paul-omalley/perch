@@ -239,9 +239,10 @@ public struct DeskKvmMonitorSnapshot: Codable, Equatable, Sendable, Identifiable
     public let contrast: Int?
     public let inputCode: Int?
     public let inputName: String?
+    public var hdr: Bool?
 
     public init(id: String, name: String, isPrimary: Bool, ddcSupported: Bool,
-                brightness: Int? = nil, contrast: Int? = nil, inputCode: Int? = nil, inputName: String? = nil) {
+                brightness: Int? = nil, contrast: Int? = nil, inputCode: Int? = nil, inputName: String? = nil, hdr: Bool? = nil) {
         self.id = id
         self.name = name
         self.isPrimary = isPrimary
@@ -250,6 +251,14 @@ public struct DeskKvmMonitorSnapshot: Codable, Equatable, Sendable, Identifiable
         self.contrast = contrast
         self.inputCode = inputCode
         self.inputName = inputName
+        self.hdr = hdr
+    }
+
+    /// Whether a value read back is the one sent. A monitor can accept a write and ignore it (HDR mode usually locks brightness); no reading is taken as yes.
+    public static func took(_ wanted: Int, _ actual: Int?) -> Bool { actual.map { abs($0 - wanted) <= 2 } ?? true }
+
+    public func ignoredMessage(_ what: String) -> String {
+        "\(name) didn't take the \(what) change\(hdr == true ? " (HDR is on, which usually locks it)" : "")."
     }
 }
 

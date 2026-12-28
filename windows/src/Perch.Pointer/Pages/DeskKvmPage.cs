@@ -136,7 +136,13 @@ internal sealed class DeskKvmPage : PresentingPageBase
                 continue;
             }
             var id = mon.Id;
-            monitorRows.Add(Ui.SliderRow($"{mon.Name}: brightness", mon.IsPrimary ? "Primary display" : "External display",
+            var kind = mon.IsPrimary ? "Primary display" : "External display";
+            monitorRows.Add(Ui.SliderRow($"{mon.Name}: brightness", mon.Hdr switch
+                {
+                    true => kind + ". HDR is on, so the monitor will usually ignore brightness and contrast.",
+                    false => kind + ". HDR is off.",
+                    _ => kind,
+                },
                 0, 100, mon.Brightness ?? 50,
                 v => { if (service != null) RunBackground(() => service.SetBrightnessAsync((int)Math.Round(v), id)); },
                 v => $"{(int)Math.Round(v)}%", step: 5, unit: "%"));

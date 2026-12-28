@@ -359,7 +359,8 @@ public sealed record DeskKvmMonitorSnapshot(
     int? Brightness = null,
     int? Contrast = null,
     int? InputCode = null,
-    string? InputName = null)
+    string? InputName = null,
+    bool? Hdr = null)
 {
     public JsonObject ToJson()
     {
@@ -374,6 +375,7 @@ public sealed record DeskKvmMonitorSnapshot(
         if (Contrast is { } c) o["contrast"] = c;
         if (InputCode is { } code) o["inputCode"] = code;
         if (InputName != null) o["inputName"] = InputName;
+        if (Hdr is { } hdr) o["hdr"] = hdr;
         return o;
     }
 
@@ -391,7 +393,7 @@ public sealed record DeskKvmMonitorSnapshot(
             o["brightness"] is JsonValue bv && bv.TryGetValue<int>(out var b) ? b : null,
             o["contrast"] is JsonValue cv && cv.TryGetValue<int>(out var c) ? c : null,
             o["inputCode"] is JsonValue iv && iv.TryGetValue<int>(out var ic) ? ic : null,
-            o["inputName"]?.GetValue<string>());
+            o["inputName"]?.GetValue<string>(), o["hdr"] is JsonValue h && h.TryGetValue<bool>(out var on) ? on : null);
     }
 }
 
@@ -587,6 +589,8 @@ public interface IDdcMonitorBridge
     bool SetBrightness(string displayId, int percent);
     bool SetContrast(string displayId, int percent);
     bool SetInput(string displayId, int inputCode);
+    /// <summary>What the monitor says its brightness and contrast are now, to check a write; null when the bridge cannot ask.</summary>
+    DeskKvmMonitorSnapshot? Read(string displayId) => null;
 }
 
 /// <summary>Executes Desk KVM monitor changes and presets (always DDC/CI first, opt-in Easy-Switch last).</summary>
@@ -612,18 +616,26 @@ public sealed class DeskKvmExecutor
             return Task.FromResult<(bool, string, IReadOnlyList<DeskKvmMonitorSnapshot>)>((false, "No matching monitor found.", cached));
         var updated = cached.ToList();
         var applied = 0;
+        var ignored = new List<DeskKvmMonitorSnapshot>();
         foreach (var target in targets.Where(t => t.DdcSupported))
         {
-            if (bridge.SetBrightness(target.Id, clamped))
+            if (!bridge.SetBrightness(target.Id, clamped)) continue;
+            var actual = bridge.Read(target.Id)?.Brightness;
+            if (Took(clamped, actual))
             {
                 applied++;
                 Replace(updated, target with { Brightness = clamped });
             }
+            else
+            {
+                ignored.Add(target);
+                Replace(updated, target with { Brightness = actual });
+            }
         }
         return Task.FromResult<(bool, string, IReadOnlyList<DeskKvmMonitorSnapshot>)>(
             applied > 0
-                ? (true, $"Brightness set to {clamped}% on {applied} {(applied == 1 ? "monitor" : "monitors")}.", updated)
-                : (false, "No connected monitor accepted the brightness change over DDC/CI.", updated));
+                ? (true, $"Brightness set to {clamped}% on {applied} {(applied == 1 ? "monitor" : "monitors")}.{string.Concat(ignored.Select(m => " " + Ignored(m, "brightness")))}", updated)
+                : (false, ignored.Count > 0 ? string.Join(" ", ignored.Select(m => Ignored(m, "brightness"))) : "No connected monitor accepted the brightness change over DDC/CI.", updated));
     }
 
     public Task<(bool Ok, string Message, IReadOnlyList<DeskKvmMonitorSnapshot> Updated)> SetContrastAsync(
@@ -635,18 +647,26 @@ public sealed class DeskKvmExecutor
             return Task.FromResult<(bool, string, IReadOnlyList<DeskKvmMonitorSnapshot>)>((false, "No matching monitor found.", cached));
         var updated = cached.ToList();
         var applied = 0;
+        var ignored = new List<DeskKvmMonitorSnapshot>();
         foreach (var target in targets.Where(t => t.DdcSupported))
         {
-            if (bridge.SetContrast(target.Id, clamped))
+            if (!bridge.SetContrast(target.Id, clamped)) continue;
+            var actual = bridge.Read(target.Id)?.Contrast;
+            if (Took(clamped, actual))
             {
                 applied++;
                 Replace(updated, target with { Contrast = clamped });
             }
+            else
+            {
+                ignored.Add(target);
+                Replace(updated, target with { Contrast = actual });
+            }
         }
         return Task.FromResult<(bool, string, IReadOnlyList<DeskKvmMonitorSnapshot>)>(
             applied > 0
-                ? (true, $"Contrast set to {clamped}% on {applied} {(applied == 1 ? "monitor" : "monitors")}.", updated)
-                : (false, "No connected monitor accepted the contrast change over DDC/CI.", updated));
+                ? (true, $"Contrast set to {clamped}% on {applied} {(applied == 1 ? "monitor" : "monitors")}.{string.Concat(ignored.Select(m => " " + Ignored(m, "contrast")))}", updated)
+                : (false, ignored.Count > 0 ? string.Join(" ", ignored.Select(m => Ignored(m, "contrast"))) : "No connected monitor accepted the contrast change over DDC/CI.", updated));
     }
 
     public Task<(bool Ok, string Message, IReadOnlyList<DeskKvmMonitorSnapshot> Updated)> SetInputAsync(
@@ -695,7 +715,7 @@ public sealed class DeskKvmExecutor
             switch (step.Kind)
             {
                 case DeskKvmStepKind.Brightness when step.DisplayId != null:
-                    if (bridge.SetBrightness(step.DisplayId, step.Value))
+                    if (bridge.SetBrightness(step.DisplayId, step.Value) && Took(step.Value, bridge.Read(step.DisplayId)?.Brightness))
                     {
                         done++;
                         UpdateById(updated, step.DisplayId, m => m with { Brightness = step.Value });
@@ -703,11 +723,11 @@ public sealed class DeskKvmExecutor
                     else
                     {
                         anyFailed = true;
-                        notes.Add($"Could not set brightness on {step.DisplayName ?? step.DisplayId}.");
+                        notes.Add(updated.FirstOrDefault(m => m.Id == step.DisplayId) is { Hdr: true } locked ? Ignored(locked, "brightness") : $"Could not set brightness on {step.DisplayName ?? step.DisplayId}.");
                     }
                     break;
                 case DeskKvmStepKind.Contrast when step.DisplayId != null:
-                    if (bridge.SetContrast(step.DisplayId, step.Value))
+                    if (bridge.SetContrast(step.DisplayId, step.Value) && Took(step.Value, bridge.Read(step.DisplayId)?.Contrast))
                     {
                         done++;
                         UpdateById(updated, step.DisplayId, m => m with { Contrast = step.Value });
@@ -715,7 +735,7 @@ public sealed class DeskKvmExecutor
                     else
                     {
                         anyFailed = true;
-                        notes.Add($"Could not set contrast on {step.DisplayName ?? step.DisplayId}.");
+                        notes.Add(updated.FirstOrDefault(m => m.Id == step.DisplayId) is { Hdr: true } locked ? Ignored(locked, "contrast") : $"Could not set contrast on {step.DisplayName ?? step.DisplayId}.");
                     }
                     break;
                 case DeskKvmStepKind.Input when step.DisplayId != null:
@@ -748,6 +768,12 @@ public sealed class DeskKvmExecutor
             : $"Ran {preset.Name}";
         return (!anyFailed || done > 0, summary, updated);
     }
+
+    /// <summary>Whether a value read back is the one sent. A monitor can accept a write and ignore it (HDR mode usually locks brightness); no reading is taken as yes.</summary>
+    public static bool Took(int wanted, int? actual) => actual is not { } got || Math.Abs(got - wanted) <= 2;
+
+    private static string Ignored(DeskKvmMonitorSnapshot monitor, string what) =>
+        $"{monitor.Name} didn't take the {what} change{(monitor.Hdr == true ? " (HDR is on, which usually locks it)" : "")}.";
 
     private static void Replace(List<DeskKvmMonitorSnapshot> list, DeskKvmMonitorSnapshot updated)
     {

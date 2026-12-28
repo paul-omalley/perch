@@ -52,6 +52,9 @@ struct DeskKvmPage: View {
                     if !mon.ddcSupported {
                         MaterialNoteItem(text: "\(mon.name): DDC/CI not supported on this display.")
                     } else {
+                        if mon.hdr == true {
+                            MaterialNoteItem(text: "\(mon.name): HDR is on, so the monitor will usually ignore brightness and contrast.", warning: true)
+                        }
                         MaterialSliderItem(
                             title: "\(mon.name): brightness",
                             value: Binding(
