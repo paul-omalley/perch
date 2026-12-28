@@ -164,7 +164,7 @@ The shell (`ShellLayout`, tested in `ShellLayoutTests`; drawn by `SettingsShell`
 
 The expanded rail at 840 to 1599 and the 280 pane at expanded are Perch's calls (a 360 drawer beside a pane left the Buttons page too narrow); the 360 drawer and pane are Material's widths. Content columns: form pages 704, hubs 980, Backup & Sync 820, wide tables 1100. Every page has one top app bar (`PageHeader`, a medium flexible bar that folds to a 64 point row as the page scrolls; a device's pages have the small `DeviceTopBar`). Home is still where the window opens.
 
-Navigation keys are unchanged: Command-K Search, Command-[ Back, Command-Shift-H Home, Command-Option-1, 2 and 3 for Presenting, Shared settings and Your devices (the Go menu). Back is a real history (`NavigationBackStack`, capped at 40).
+Navigation keys are unchanged: Command-K Search, Command-[ Back, Command-Shift-H Home, Command-Option-1 to 6 for Your devices, Mouse & keyboard, Presenting, Desktop & windows, Sound & displays and Perch (the Go menu). Back is a real history (`NavigationBackStack`, capped at 40).
 
 ## The component kit
 

@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Home itself, the showpiece of the Material look: a greeting in the biggest type in the app with one live line under it, anything that needs a look
 /// on tonal cards, the quick tiles (large toggle buttons that change shape when on, which you can choose), and three hub cards into Presenting,
-/// Shared settings and Your devices. The layout rules are in docs/home-design.md; the Material numbers and roles in RemapperCore's HomeMaterial.swift.
+/// the other hubs. The layout rules are in docs/home-design.md; the Material numbers and roles in RemapperCore's HomeMaterial.swift.
 struct HomeLanding: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var nav: SettingsNavigation
@@ -28,7 +28,7 @@ struct HomeLanding: View {
             }
             .padding(.horizontal, side)
             .padding(.top, 28).padding(.bottom, 28)
-            .frame(maxWidth: 1000 + side * 2)
+            .frame(maxWidth: ShellLayout.contentMaxWidth(for: .hub) + side * 2)
             .frame(maxWidth: .infinity)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -235,25 +235,30 @@ struct HomeLanding: View {
     // MARK: Your Perch
 
     private func yourPerch(_ state: AutomationState?) -> some View {
-        let presenting = HomeHubs.presenting(state: state)
-        let shared = HomeHubs.shared(macros: store.config.macroList.count, automationOn: AutomationService.enabled)
         let people = HomeHubs.devices(devices, limit: width < 700 ? 6 : 8)
+        let rows: [(HomeHub, HomeHubs.Row)] = [
+            (.devices, people),
+            (.input, HomeHubs.input(state: state, macros: store.config.macroList.count)),
+            (.presenting, HomeHubs.presenting(state: state)),
+            (.desktop, HomeHubs.desktop(state: state)),
+            (.media, HomeHubs.media()),
+            (.perch, HomeHubs.perch(automationOn: AutomationService.enabled)),
+        ]
         return VStack(alignment: .leading, spacing: 16) {
             sectionTitle("Your Perch")
-            // One segmented list: 2 points apart, large corners at the outer ends.
-            VStack(spacing: MaterialListMetrics.segmentedGap) {
-                HubRow(title: "Presenting", symbol: "sparkles.rectangle.stack", status: presenting.status, chips: presenting.chips, more: presenting.more,
-                       index: 0, count: 3, open: { nav.openHub(.presenting) }, chipAction: presentingAction)
-                HubRow(title: "Shared settings", symbol: "slider.horizontal.3", status: shared.status, chips: shared.chips, more: shared.more,
-                       index: 1, count: 3, open: { nav.openHub(.shared) }, chipAction: sharedAction)
-                HubRow(title: "Your devices", symbol: "computermouse", status: people.status, chips: people.chips, more: people.more,
-                       index: 2, count: 3, open: { nav.openHub(.devices) }, chipAction: { chip in { nav.open(DeviceKind(chip.id)) } })
+            // Side by side when the window is wide.
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 480), spacing: 8, alignment: .top)], alignment: .leading, spacing: 8) {
+                ForEach(rows, id: \.0) { hub, row in
+                    HubRow(title: hub.title, symbol: hub.symbol, status: row.status, chips: row.chips, more: row.more,
+                           index: 0, count: 1, open: { nav.openHub(hub) },
+                           chipAction: { chip in hub == .devices ? { nav.open(DeviceKind(chip.id)) } : toolAction(chip) })
+                }
             }
         }
     }
 
-    /// A chip on the Presenting row opens the page for that tool.
-    private func presentingAction(_ chip: HomeHubs.Chip) -> (() -> Void)? {
+    /// A tool chip opens the page for that tool.
+    private func toolAction(_ chip: HomeHubs.Chip) -> (() -> Void)? {
         switch chip.id {
         case "Effects", "Cursor Ring": return { nav.openEffects() }
         case "Keystrokes": return { nav.openKeystrokes() }
@@ -262,21 +267,24 @@ struct HomeLanding: View {
         case "Focus Dim": return { nav.openPresenting(.desktop, anchor: "dim.toggle") }
         case "Hide Desktop": return { nav.openPresenting(.desktop, anchor: "desktop.hide") }
         case "Mirror": return { nav.openPresenting(.mirror) }
-        case "Windows": return { nav.openPresenting(.workspaces) }
-        case "Cursor Wrap", "Auto Hide": return { nav.openPresenting(.pointerTools) }
-        case "Find my pointer": return { nav.openPresenting(.pointerTools, anchor: "find.toggle") }
-        case "Always On Top": return { nav.openPresenting(.alwaysOnTop) }
-        default: return nil
-        }
-    }
-
-    private func sharedAction(_ chip: HomeHubs.Chip) -> (() -> Void)? {
-        switch chip.id {
+        case "Workspaces": return { nav.openPresenting(.workspaces) }
+        case "Zoom and Draw": return { nav.openPresenting(.zoomDraw) }
+        case "Teleprompter": return { nav.openPresenting(.teleprompter) }
+        case "Talk Timer": return { nav.openPresenting(.talkTimer) }
+        case "Scenes": return { nav.openPresenting(.scenes) }
+        case "Audio": return { nav.openPresenting(.audio) }
+        case "Desk KVM": return { nav.openPresenting(.deskKvm) }
         case "Pointer": return { nav.openPointer() }
         case "Wheel": return { nav.openWheel() }
+        case "Pointer tools": return { nav.openPresenting(.pointerTools) }
+        case "Keyboard": return { nav.openPresenting(.keyboard) }
         case "Macros": return { nav.openMacros() }
         case "Automation": return { nav.openAutomation() }
         case "Backup": return { nav.openBackup() }
+        case "Settings": return { nav.openPerchSettings() }
+        case "Cursor Wrap", "Auto Hide": return { nav.openPresenting(.pointerTools) }
+        case "Find my pointer": return { nav.openPresenting(.pointerTools, anchor: "find.toggle") }
+        case "Always On Top": return { nav.openPresenting(.alwaysOnTop) }
         default: return nil
         }
     }

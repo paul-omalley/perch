@@ -117,7 +117,7 @@ import Testing
         let router = try String(contentsOf: root.appendingPathComponent("Sources/TrackballRemapper/Settings/SearchIndex.swift"), encoding: .utf8)
         for e in SearchCatalog.all {
             if case .page(let name) = e.destination { #expect(router.contains("case \"\(name)\":"), "the router cannot open \(name)") }
-            if case .hub(let name) = e.destination { #expect(["presenting", "shared", "devices"].contains(name)) }
+            if case .hub(let name) = e.destination { #expect(["presenting", "input", "desktop", "media", "perch", "devices"].contains(name)) }
         }
     }
 

@@ -361,24 +361,30 @@ public class HomeTests
     {
         Assert.Equal("Everything off", HomeHubs.Presenting(State()).Status);
         Assert.Equal(HomeHubs.PresentingPages, HomeHubs.Presenting(State()).Chips.Select(c => c.Text).ToArray());
-        var one = HomeHubs.Presenting(State(f => f.KeepAwake = new(true)));
-        Assert.Equal("Keep Awake is on", one.Status);
-        Assert.Equal(new[] { "Keep Awake" }, one.Chips.Select(c => c.Text).ToArray());
-        var many = HomeHubs.Presenting(State(f => { f.KeepAwake = new(true); f.Mirror = new(true); f.CursorWrap = new(true); }));
-        Assert.Equal("3 tools on", many.Status);
-        Assert.Equal(new[] { "Keep Awake", "Mirror", "Cursor Wrap" }, many.Chips.Select(c => c.Text).ToArray());
+        var one = HomeHubs.Presenting(State(f => f.Mirror = new(true)));
+        Assert.Equal("Mirror is on", one.Status);
+        Assert.Equal(new[] { "Mirror" }, one.Chips.Select(c => c.Text).ToArray());
         Assert.Equal(HomeHubs.PresentingPages.Count, HomeHubs.Presenting(null).Chips.Count);
-        Assert.Equal("Find my pointer is on", HomeHubs.Presenting(State(f => f.Spotlight = new(true))).Status);
     }
 
     [Fact]
-    public void SharedRow()
+    public void EachRowCountsOnlyItsOwnTools()
     {
-        var r = HomeHubs.Shared(3, true);
-        Assert.Equal("Automation on  \u00B7  3 macros", r.Status);
-        Assert.Equal(new[] { "Pointer", "Wheel", "Macros", "Automation", "Backup" }, r.Chips.Select(c => c.Text).ToArray());
-        Assert.Equal("Automation off  \u00B7  1 macro", HomeHubs.Shared(1, false).Status);
-        Assert.EndsWith("0 macros", HomeHubs.Shared(0, true).Status);
+        var state = State(f => { f.KeepAwake = new(true); f.Mirror = new(true); f.CursorWrap = new(true); });
+        Assert.Equal("Keep Awake is on", HomeHubs.Desktop(state).Status);
+        Assert.Equal("Mirror is on", HomeHubs.Presenting(state).Status);
+        Assert.Equal("Cursor Wrap is on  \u00B7  3 macros", HomeHubs.Input(state, 3).Status);
+        Assert.Equal("1 macro", HomeHubs.Input(State(), 1).Status);
+        Assert.Equal(HomeHubs.InputPages, HomeHubs.Input(state, 0).Chips.Select(c => c.Text).ToArray());
+        Assert.Equal(HomeHubs.DesktopPages, HomeHubs.Desktop(State()).Chips.Select(c => c.Text).ToArray());
+    }
+
+    [Fact]
+    public void SoundAndPerchRows()
+    {
+        Assert.Equal(new[] { "Audio", "Desk KVM" }, HomeHubs.Media().Chips.Select(c => c.Text).ToArray());
+        Assert.Equal("Automation on", HomeHubs.Perch(true).Status);
+        Assert.Equal("Automation off", HomeHubs.Perch(false).Status);
     }
 
     [Fact]

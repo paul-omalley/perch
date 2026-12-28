@@ -79,9 +79,9 @@ Wire details were checked against Vial's public sources (`vial-qmk/quantum/vial.
 
 **Matrix tester (keyboard sidebar).** VIA "get keyboard value" `0x03` (switch matrix state): request `02 03 <first row>`, reply from byte 3 holds one big-endian number per row, `ceil(cols/8)` bytes each, as many rows as fit in 28 bytes. Read only; polled about 30 times a second while the page is open, and the keyboard is never asked anything else. Vial hides the matrix while locked. Keys the layout options hide are shown as "Not drawn with this layout" (a trackball key is drawn as a ghost) so every switch can be tested.
 
-**OS tester (Shared settings).** Any keyboard, through the operating system. Local key events always; a global monitor only with Input Monitoring (Mac). Shown on screen only, never stored.
+**OS tester (Mouse & keyboard).** Any keyboard, through the operating system. Local key events always; a global monitor only with Input Monitoring (Mac). Shown on screen only, never stored.
 
-**Typing test (Shared settings).** General, not tied to a keyboard. Pure logic in `RemapperCore/TypingTest.swift` (Windows: `TypingTest.cs`): WPM is correct characters / 5 per minute, raw WPM counts every typed character, accuracy is right keystrokes over all keystrokes (a corrected slip still counts), consistency is 100 minus the spread of the per-second speed over its mean. The adaptive mode weights each word by 1 + 6 x the miss rate of each distinct key in it. Keys arrive only from the app's own window while the test has focus, and only per-key counts and result numbers are stored (last 50 results in `typing-history.json`), never text.
+**Typing test (Mouse & keyboard).** General, not tied to a keyboard. Pure logic in `RemapperCore/TypingTest.swift` (Windows: `TypingTest.cs`): WPM is correct characters / 5 per minute, raw WPM counts every typed character, accuracy is right keystrokes over all keystrokes (a corrected slip still counts), consistency is 100 minus the spread of the per-second speed over its mean. The adaptive mode weights each word by 1 + 6 x the miss rate of each distinct key in it. Keys arrive only from the app's own window while the test has focus, and only per-key counts and result numbers are stored (last 50 results in `typing-history.json`), never text.
 
 ## RMK native key actions (Windows side)
 

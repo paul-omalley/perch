@@ -22,6 +22,7 @@ Read this first in a new session. One feature at a time, each with its own minor
 | K Stream Deck and Raycast | 2.33.0, 2.34.0 | Not tried on a real Stream Deck or in Raycast. |
 | L `perch mcp` | 2.35.0 | `docs/mcp.md`. Not tried with an assistant against a real Perch. |
 | Desk KVM and HDR | 2.36.0 | |
+| Six hubs on Home, pages that widen with the window | 2.37.0 | Mac written blind: the hubs, and the two or three columns of sections (`SectionColumns`) |
 
 ## Next
 
@@ -32,7 +33,7 @@ Read this first in a new session. One feature at a time, each with its own minor
 
 No Mac is available, so none of this has been compiled or its Swift tests run:
 
-* 2.20.0 to 2.36.0: every Mac change, including `McpServer.swift` and `McpServerTests.swift`.
+* 2.20.0 to 2.37.0: every Mac change, including `McpServer.swift` and `McpServerTests.swift`.
 * All Mac changes from 2.18.1 to 2.19.1 (2.16.0 to 2.18.0 were probably never tested there either).
 * 2.27.0: `ScrollConverter` axis lock, `toggleRatchet` in the catalogue, `Engine` and `AppDelegate`, `AxisLockTests.swift`.
 * 2.26.0: `restoreSwitches` in `DesktopSettings`, `DesktopService`, `AppDelegate` and the Hide Desktop page.

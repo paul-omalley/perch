@@ -120,12 +120,12 @@ enum HomeAccessibilityCheck {
 
         // One Tab stop each: walk the whole loop twice over and count the stops that are tiles and chips.
         let tileNames: Set<String> = ["Focus Dim", "Hide Desktop", "Auto Hide", "Zoom", "Draw", "Break Timer", "Mouse Jump", "Conference talk", "Coding"]
-        let chipNames: Set<String> = ["Pointer", "Wheel", "Macros", "Automation", "Backup"]
+        let chipNames: Set<String> = ["Pointer", "Wheel", "Pointer tools", "Keyboard", "Macros"]
         var stops: [String] = []
         for _ in 0..<70 { tab(window); settle(host, 1, 0.05); stops.append(focused(host)) }
         check(stops.filter { tileNames.contains($0) }.count <= 2 && Set(stops.filter { tileNames.contains($0) }).count <= 1,
               "\(w): the tile grid is one Tab stop (tiles reached by Tab: \(Set(stops.filter { tileNames.contains($0) }).sorted()))")
-        check(Set(stops.filter { chipNames.contains($0) }).count <= 1, "\(w): the Shared settings chips are one Tab stop (\(Set(stops.filter { chipNames.contains($0) }).sorted()))")
+        check(Set(stops.filter { chipNames.contains($0) }).count <= 1, "\(w): the Mouse & keyboard chips are one Tab stop (\(Set(stops.filter { chipNames.contains($0) }).sorted()))")
         for name in ["Pause Perch", "Search", "Edit quick actions", "Quit Mouse Assistant", "Open Settings"] {
             check(stops.contains(name), "\(w): Tab reaches \(name)")
         }
@@ -134,7 +134,7 @@ enum HomeAccessibilityCheck {
 
         // Into the grid; its stop is the first tile (Keep Awake). Right goes one along, Down a row.
         let page = width - ShellLayout.navigationWidth(for: ShellLayout.mode(forWidth: width), textScale: 1)
-        let columns = HomeTileMetrics.columns(forWidth: min(1000, page - 2 * (page < 560 ? 16 : 24)))
+        let columns = HomeTileMetrics.columns(forWidth: min(ShellLayout.contentMaxWidth(for: .hub), page - 2 * (page < 560 ? 16 : 24)))
         let tiles = HomeCatalog.tiles(fixture.store.config.home, workspaces: fixture.store.config.workspaces).map(\.title)
         // The stop after Edit is the grid (a chip on the Presenting card is also called Keep Awake, so find the grid by its place in the order).
         let onEdit = tab(until: { $0 == "Edit quick actions" }, window, host)
@@ -165,7 +165,7 @@ enum HomeAccessibilityCheck {
 
         // The chips: one stop, the arrows move along, Return opens that page.
         let onChips = tab(until: { chipNames.contains($0) }, window, host)
-        check(onChips && focused(host) == "Pointer", "\(w): Tab lands on the Shared settings chips at the first (\(focused(host)))")
+        check(onChips && focused(host) == "Pointer", "\(w): Tab lands on the Mouse & keyboard chips at the first (\(focused(host)))")
         arrow(window, NSRightArrowFunctionKey, 124); settle(host, 3)
         check(focused(host) == "Wheel", "\(w): Right moves along the chips (\(focused(host)))")
         key(window, "\r", 36); settle(host, 8)

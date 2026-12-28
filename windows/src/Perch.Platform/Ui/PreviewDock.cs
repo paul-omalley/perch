@@ -11,7 +11,7 @@ namespace Perch.Platform.Ui;
 /// </summary>
 public sealed class PreviewDockHost : Border
 {
-    private readonly Grid inner = new() { Margin = new Thickness(Ui.PagePadding, 10, Ui.PagePadding, 12), MaxWidth = Ui.WideColumn, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly Grid inner = new() { Margin = new Thickness(Ui.PagePadding, 10, Ui.PagePadding, 12), MaxWidth = Ui.CanvasColumn, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly System.Windows.Controls.TextBlock label;
     private readonly RowDefinition previewRow = new() { Height = new GridLength(150) };
 

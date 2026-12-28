@@ -336,7 +336,14 @@ enum MaterialSnapshot {
                 let sheet = PresentingPagesDemo.sheetView(scene, store: store)
                 return (sheet.view, nav, store)
             }
-            if let page = scene.page { nav.openHub(page == .keyboard ? .shared : .presenting); nav.openPresenting(page) } else { nav.openHub(.shared); nav.openKeystrokes() }
+            if let page = scene.page { let hub: HomeHub
+                switch page {
+                case .keyboard, .pointerTools: hub = .input
+                case .keepAwake, .desktop, .alwaysOnTop, .workspaces: hub = .desktop
+                case .audio, .deskKvm: hub = .media
+                default: hub = .presenting
+                }
+                nav.openHub(hub); nav.openPresenting(page) } else { nav.openHub(.presenting); nav.openKeystrokes() }
             return (AnyView(SettingsShell(store: store, nav: nav, actions: actions, initialWidth: width)), nav, store)
         }
         switch screen {
@@ -386,11 +393,11 @@ enum MaterialSnapshot {
         case .wheel:
             store.config.sharedWheel.smoothScroll = SmoothScrollSettings(enabled: true)
             store.config.editMomentum(for: nil) { $0.scroll.enabled = true }
-            nav.openHub(.shared); nav.openWheel()
-        case .pointer: nav.openHub(.shared); nav.openPointer()
+            nav.openHub(.input); nav.openWheel()
+        case .pointer: nav.openHub(.input); nav.openPointer()
         case .effects, .effectsRing, .effectsMagnifier:
             EffectsTab.initialPage = screen == .effectsRing ? .ring : (screen == .effectsMagnifier ? .magnifier : nil)
-            nav.openHub(.shared); nav.openEffects()
+            nav.openHub(.presenting); nav.openEffects()
         case .effectsDevice:
             nav.openHub(.devices); nav.open(.mxMaster3S); nav.page = .effects
         case .trackpad:
@@ -488,7 +495,7 @@ enum MaterialSnapshot {
             nav.selected = control
             nav.detailOpen = width < 900
         case .search:
-            nav.openHub(.shared)
+            nav.openHub(.input)
             SearchPaletteHost.pictureQuery = "zoom"
             nav.paletteOpen = true
         case .gallery: nav.openGallery()

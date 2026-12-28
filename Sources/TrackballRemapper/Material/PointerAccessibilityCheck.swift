@@ -159,12 +159,12 @@ enum PointerAccessibilityCheck {
         let radios = all.filter { $0.role == "AXRadioButton" }
         check(radios.contains { $0.label.hasPrefix("Freeze the pointer") } && radios.contains { $0.label.hasPrefix("The pointer moves") },
               "effects \(Int(width)): the hold mode choices are radio buttons named by their words (\(radios.map(\.label)))")
-        let cycle = Array(seen.prefix(while: { $0 != "Back to Shared settings" }))
+        let cycle = Array(seen.prefix(while: { $0 != "Back to Presenting" }))
         let order = ["Spotlight", "Magnifier", "Cursor ring"].flatMap { ["Preview \($0)", "\($0) settings", $0] }
         check(cycle.filter { order.contains($0) } == order, "effects \(Int(width)): every effect row has the same Tab order, Preview, Settings, switch (\(cycle.filter { order.contains($0) }))")
         let store = fixture.store
         let mode = store.config.effects(for: nil).pointerMode
-        _ = tab(until: { $0 == "Back to Shared settings" }, window, host)
+        _ = tab(until: { $0 == "Back to Presenting" }, window, host)
         _ = tab(until: { $0 == "-" }, window, host, limit: 6)
         arrow(window, NSDownArrowFunctionKey, 125); settle(host, 3)
         check(store.config.effects(for: nil).pointerMode != mode, "effects \(Int(width)): the one stop the walk cannot name is the hold mode radio group (Down there changed the choice)")

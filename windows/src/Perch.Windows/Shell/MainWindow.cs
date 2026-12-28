@@ -21,7 +21,7 @@ namespace Perch.Windows.Shell;
 /// (<see cref="ShellLayout"/> says when). The window can be narrow (it opens 1280 by 800 and shrinks to 640 by 520): under 860 pixels the device sidebar
 /// folds into a drawer behind a menu button, and the pages stack what does not fit.
 ///
-/// Navigation follows docs/design-system.md: every page has one title and one way back, named for where it goes (Home, Presenting, Shared settings, or
+/// Navigation follows docs/design-system.md: every page has one title and one way back, named for where it goes (Home, a hub, or
 /// the page you came from), backed by a real history (<see cref="NavigationBackStack{TPlace}"/>); Alt+Left, Backspace (outside a text box) or the
 /// mouse's back button go back; Ctrl+K opens Search; Ctrl+Alt+1, 2 and 3 open the three hubs; Alt+Home goes Home. A page change slides, and cross-fades
 /// when Windows has animations off. The shell's own parts live in this file and in MainWindow.Navigation.cs.
@@ -373,7 +373,7 @@ internal sealed partial class MainWindow : FluentWindow
         Register(new HomePage(features, SelectDevice, () => OpenSearch()));
         foreach (var hub in HubPage.All(features, SelectDevice)) Register(hub);        // the three hubs open from Home rows
 
-        // Pages that are not about one device. They are full width and have no sidebar: Presenting, Shared settings and Your devices (Manage) open them.
+        // Pages that are not about one device. They are full width and have no sidebar: the hubs open them.
         foreach (var p in features.GlobalPages().Append(new AutomationPage()).Append(new GeneralPage())) Register(p);
 
         sidebar.Children.Add(SideBackButton());

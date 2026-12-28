@@ -383,29 +383,53 @@ public static class HomeHubs
 
     public sealed record Row(string Status, IReadOnlyList<Chip> Chips, string? More = null);
 
-    /// <summary>The tools Presenting can show as chips, in the order they appear, by feature.</summary>
-    internal static List<string> ToolsOn(AutomationState s) =>
-        new (string, bool)[]
+    /// <summary>The tools that are on, by feature, among the names one hub shows.</summary>
+    private static List<string> On(AutomationState? s, params string[] names)
+    {
+        if (s == null) return new List<string>();
+        var all = new (string Name, bool Is)[]
         {
             ("Keep Awake", s.KeepAwake.On), ("Focus Dim", s.FocusDim.On), ("Hide Desktop", s.HideDesktop.On), ("Mirror", s.Mirror.On), ("Keystrokes", s.Keystrokes.On),
             ("Cursor Ring", s.CursorRing.On), ("Cursor Wrap", s.CursorWrap.On), ("Auto Hide", s.AutoHideCursor.On), ("Find my pointer", s.Spotlight.On),
             ("Always On Top", s.AlwaysOnTop.On),
-        }.Where(t => t.Item2).Select(t => t.Item1).ToList();
+        };
+        return all.Where(t => t.Is && names.Contains(t.Name)).Select(t => t.Name).ToList();
+    }
 
-    public static readonly IReadOnlyList<string> PresentingPages = new[] { "Effects", "Keystrokes", "Keep Awake", "Hide Desktop", "Mirror", "Windows" };
+    private static string OnLine(IReadOnlyList<string> on) => on.Count switch { 0 => "Everything off", 1 => $"{on[0]} is on", _ => $"{on.Count} tools on" };
+
+    private static List<Chip> Named(IEnumerable<string> names) => names.Select(p => new Chip(p, p)).ToList();
+
+    public static readonly IReadOnlyList<string> InputPages = new[] { "Pointer", "Wheel", "Pointer tools", "Keyboard", "Macros" };
+    public static readonly IReadOnlyList<string> PresentingPages = new[] { "Effects", "Zoom and Draw", "Teleprompter", "Talk Timer", "Mirror", "Keystrokes", "Scenes" };
+    public static readonly IReadOnlyList<string> DesktopPages = new[] { "Workspaces", "Always On Top", "Hide Desktop", "Keep Awake" };
+    public static readonly IReadOnlyList<string> MediaPages = new[] { "Audio", "Desk KVM" };
+    public static readonly IReadOnlyList<string> PerchPages = new[] { "Automation", "Backup", "Settings" };
+
+    public static Row Input(AutomationState? state, int macros)
+    {
+        var on = On(state, "Cursor Wrap", "Auto Hide", "Find my pointer");
+        var count = $"{macros} macro{(macros == 1 ? "" : "s")}";
+        return new Row(on.Count == 0 ? count : $"{OnLine(on)}  \u00B7  {count}", Named(InputPages));
+    }
 
     public static Row Presenting(AutomationState? state)
     {
-        if (state == null) return new Row("Tools for showing your screen", PresentingPages.Select(p => new Chip(p, p)).ToList());
-        var on = ToolsOn(state);
-        var status = on.Count switch { 0 => "Everything off", 1 => $"{on[0]} is on", _ => $"{on.Count} tools on" };
-        return new Row(status, (on.Count == 0 ? PresentingPages.ToList() : on).Select(p => new Chip(p, p)).ToList());
+        if (state == null) return new Row("Tools for showing your screen", Named(PresentingPages));
+        var on = On(state, "Mirror", "Keystrokes", "Cursor Ring");
+        return new Row(OnLine(on), Named(on.Count == 0 ? PresentingPages : on));
     }
 
-    public static readonly IReadOnlyList<string> SharedPages = new[] { "Pointer", "Wheel", "Macros", "Automation", "Backup" };
+    public static Row Desktop(AutomationState? state)
+    {
+        if (state == null) return new Row("Windows, the desktop and sleep", Named(DesktopPages));
+        var on = On(state, "Keep Awake", "Focus Dim", "Hide Desktop", "Always On Top");
+        return new Row(OnLine(on), Named(on.Count == 0 ? DesktopPages : on));
+    }
 
-    public static Row Shared(int macros, bool automationOn) =>
-        new($"Automation {(automationOn ? "on" : "off")}  \u00B7  {macros} macro{(macros == 1 ? "" : "s")}", SharedPages.Select(p => new Chip(p, p)).ToList());
+    public static Row Media() => new("Speakers, microphones and monitors", Named(MediaPages));
+
+    public static Row Perch(bool automationOn) => new($"Automation {(automationOn ? "on" : "off")}", Named(PerchPages));
 
     /// <summary>A device as Home sees it.</summary>
     public sealed record Device(string Id, string Name, bool Connected, int? Battery = null, bool Charging = false);

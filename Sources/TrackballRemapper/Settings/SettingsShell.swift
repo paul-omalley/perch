@@ -63,10 +63,8 @@ extension SettingsNavigation {
     var shellItems: [NavigationItem<ShellDestination>] {
         var items: [NavigationItem<ShellDestination>] = [
             NavigationItem(id: .home, title: "Home", systemImage: "house", selectedSystemImage: "house.fill"),
-            NavigationItem(id: .hub(.presenting), title: HomeHub.presenting.title, systemImage: "sparkles.rectangle.stack", selectedSystemImage: "sparkles.rectangle.stack.fill"),
-            NavigationItem(id: .hub(.shared), title: HomeHub.shared.title, systemImage: "slider.horizontal.3"),
-            NavigationItem(id: .hub(.devices), title: HomeHub.devices.title, systemImage: "computermouse", selectedSystemImage: "computermouse.fill"),
         ]
+        items += HomeHub.allCases.map { NavigationItem(id: .hub($0), title: $0.title, systemImage: $0.symbol) }
         if let kind = device, !showingGeneral {
             for section in SettingsPage.sections(for: kind) {
                 for p in section.pages {

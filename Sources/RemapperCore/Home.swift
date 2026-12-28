@@ -290,32 +290,51 @@ public enum HomeHubs {
         public init(status: String, chips: [Chip], more: String? = nil) { self.status = status; self.chips = chips; self.more = more }
     }
 
-    /// The tools Presenting can show as chips, in the order they appear, by feature.
-    static func toolsOn(_ f: AutomationState.Features) -> [String] {
-        [("Keep Awake", f.keepAwake.on), ("Focus Dim", f.focusDim.on), ("Hide Desktop", f.hideDesktop.on), ("Mirror", f.mirror.on), ("Keystrokes", f.keystrokes.on),
-         ("Cursor Ring", f.cursorRing.on), ("Cursor Wrap", f.cursorWrap.on), ("Auto Hide", f.autoHideCursor.on), ("Find my pointer", f.spotlight.on), ("Always On Top", f.alwaysOnTop.on)]
-            .filter { $0.1 }.map { $0.0 }
+    /// The tools that are on, by feature, among the names one hub shows.
+    private static func on(_ state: AutomationState?, _ names: [String]) -> [String] {
+        guard let f = state?.features else { return [] }
+        return [("Keep Awake", f.keepAwake.on), ("Focus Dim", f.focusDim.on), ("Hide Desktop", f.hideDesktop.on), ("Mirror", f.mirror.on), ("Keystrokes", f.keystrokes.on),
+                ("Cursor Ring", f.cursorRing.on), ("Cursor Wrap", f.cursorWrap.on), ("Auto Hide", f.autoHideCursor.on), ("Find my pointer", f.spotlight.on), ("Always On Top", f.alwaysOnTop.on)]
+            .filter { $0.1 && names.contains($0.0) }.map { $0.0 }
     }
 
-    public static let presentingPages = ["Effects", "Keystrokes", "Keep Awake", "Hide Desktop", "Mirror", "Windows"]
+    private static func onLine(_ on: [String]) -> String {
+        switch on.count {
+        case 0: return "Everything off"
+        case 1: return "\(on[0]) is on"
+        default: return "\(on.count) tools on"
+        }
+    }
+
+    private static func named(_ names: [String]) -> [Chip] { names.map { Chip(id: $0, text: $0) } }
+
+    public static let inputPages = ["Pointer", "Wheel", "Pointer tools", "Keyboard", "Macros"]
+    public static let presentingPages = ["Effects", "Zoom and Draw", "Teleprompter", "Talk Timer", "Mirror", "Keystrokes", "Scenes"]
+    public static let desktopPages = ["Workspaces", "Always On Top", "Hide Desktop", "Keep Awake"]
+    public static let mediaPages = ["Audio", "Desk KVM"]
+    public static let perchPages = ["Automation", "Backup", "Settings"]
+
+    public static func input(state: AutomationState?, macros: Int) -> Row {
+        let tools = on(state, ["Cursor Wrap", "Auto Hide", "Find my pointer"])
+        let count = "\(macros) macro\(macros == 1 ? "" : "s")"
+        return Row(status: tools.isEmpty ? count : "\(onLine(tools))  \u{00B7}  \(count)", chips: named(inputPages))
+    }
 
     public static func presenting(state: AutomationState?) -> Row {
-        guard let f = state?.features else { return Row(status: "Tools for showing your screen", chips: presentingPages.map { Chip(id: $0, text: $0) }) }
-        let on = toolsOn(f)
-        let status: String
-        switch on.count {
-        case 0: status = "Everything off"
-        case 1: status = "\(on[0]) is on"
-        default: status = "\(on.count) tools on"
-        }
-        return Row(status: status, chips: (on.isEmpty ? presentingPages : on).map { Chip(id: $0, text: $0) })
+        guard state != nil else { return Row(status: "Tools for showing your screen", chips: named(presentingPages)) }
+        let tools = on(state, ["Mirror", "Keystrokes", "Cursor Ring"])
+        return Row(status: onLine(tools), chips: named(tools.isEmpty ? presentingPages : tools))
     }
 
-    public static let sharedPages = ["Pointer", "Wheel", "Macros", "Automation", "Backup"]
-
-    public static func shared(macros: Int, automationOn: Bool) -> Row {
-        Row(status: "Automation \(automationOn ? "on" : "off")  \u{00B7}  \(macros) macro\(macros == 1 ? "" : "s")", chips: sharedPages.map { Chip(id: $0, text: $0) })
+    public static func desktop(state: AutomationState?) -> Row {
+        guard state != nil else { return Row(status: "Windows, the desktop and sleep", chips: named(desktopPages)) }
+        let tools = on(state, ["Keep Awake", "Focus Dim", "Hide Desktop", "Always On Top"])
+        return Row(status: onLine(tools), chips: named(tools.isEmpty ? desktopPages : tools))
     }
+
+    public static func media() -> Row { Row(status: "Speakers, microphones and monitors", chips: named(mediaPages)) }
+
+    public static func perch(automationOn: Bool) -> Row { Row(status: "Automation \(automationOn ? "on" : "off")", chips: named(perchPages)) }
 
     /// A device as Home sees it.
     public struct Device: Equatable, Sendable {

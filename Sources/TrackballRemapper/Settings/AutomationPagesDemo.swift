@@ -29,10 +29,10 @@ enum AutomationPagesDemo {
         case .automation, .automationOff:
             AutomationPictures.automation = AutomationModel(enabled: scene == .automation, links: true, linksAny: false,
                                                             toolPath: "/Applications/Perch.app/Contents/Resources/bin/perch", port: 47_210, nativeActionsReady: false)
-            nav.openHub(.shared); nav.openAutomation()
+            nav.openHub(.perch); nav.openAutomation()
         case .backup, .backupNew, .backupFailed, .backupConflicts, .backupConnection, .backupFirstSync, .backupConflictSheet, .backupRestore:
             AutomationPictures.backup = backup(scene)
-            nav.openHub(.shared); nav.openBackup()
+            nav.openHub(.perch); nav.openBackup()
         case .perchSettings, .perchSettingsMissing:
             AutomationPictures.perchSettings = perchSettings(missing: scene == .perchSettingsMissing)
             nav.openPerchSettings()
@@ -40,10 +40,10 @@ enum AutomationPagesDemo {
             store.config.macroList = scene == .macrosEmpty ? [] : macros
             AutomationPictures.macroAccessibility = scene != .macrosRunning
             if scene == .macrosRunning { AutomationPictures.macrosRunning = ["demo-signoff"] }
-            nav.openHub(.shared); nav.openMacros()
+            nav.openHub(.input); nav.openMacros()
         case .typing, .typingResults:
             AutomationPictures.typing = TypingTestModel(demo: scene == .typing ? "running" : "finished")
-            nav.openHub(.shared); nav.openTypingTest()
+            nav.openHub(.input); nav.openTypingTest()
         case .welcome, .welcomeMissing:
             break
         }

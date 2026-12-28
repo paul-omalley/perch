@@ -20,7 +20,7 @@ namespace Perch.Windows.Pages;
 
 /// <summary>
 /// Home: a header with one title and one live line, anything that needs a look, the quick actions (which you can choose), and three full-width rows
-/// into Presenting, Shared settings and Your devices. The Mac's Home, rule for rule (docs/home-design.md): the numbers it builds from are in
+/// into groups: devices, mouse and keyboard, presenting, desktop, sound and displays, Perch. The Mac's Home, rule for rule (docs/home-design.md): the numbers it builds from are in
 /// <see cref="HomeCatalog"/>, <see cref="HomeStatus"/> and <see cref="HomeHubs"/> (Perch.Pointer.Core), so the words are the same on both.
 /// </summary>
 internal sealed class HomePage : PerchPage
@@ -196,19 +196,27 @@ internal sealed class HomePage : PerchPage
 
             // the three rows (segmented stack: 2px gap, outer 16 / inner 4)
             var presenting = HomeHubs.Presenting(state);
-            var shared = HomeHubs.Shared(Perch.Macros.Core.MacroStore.Read(host.Config).Count, AppearanceSettings.AutomationEnabled);
+            var input = HomeHubs.Input(state, Perch.Macros.Core.MacroStore.Read(host.Config).Count);
+            var desktop = HomeHubs.Desktop(state);
+            var media = HomeHubs.Media();
+            var perch = HomeHubs.Perch(AppearanceSettings.AutomationEnabled);
             var people = HomeHubs.Devices(homeDevices, DeviceChipLimit());
-            var rowsNow = string.Join("\n", new[] { Describe(presenting), Describe(shared), Describe(people) });
+            var rowsNow = string.Join("\n", new[] { Describe(people), Describe(input), Describe(presenting), Describe(desktop), Describe(media), Describe(perch) });
             if (rowsNow != rowSignature)
             {
                 rowSignature = rowsNow;
                 rowsHost.Children.Clear();
-                rowsHost.Children.Add(Spaced(HomeUi.HubRow("Presenting", SymbolRegular.Sparkle24, presenting.Status, presenting.Chips, presenting.More,
-                                                            () => ctx.Navigate(HubPage.Presenting), chip => PresentingAction(ctx, chip), index: 0, count: 3)));
-                rowsHost.Children.Add(Spaced(HomeUi.HubRow("Shared settings", SymbolRegular.Options24, shared.Status, shared.Chips, shared.More,
-                                                            () => ctx.Navigate(HubPage.Shared), chip => SharedAction(ctx, chip), index: 1, count: 3)));
-                rowsHost.Children.Add(HomeUi.HubRow("Your devices", SymbolRegular.Cursor24, people.Status, people.Chips, people.More,
-                                                            () => ctx.Navigate(HubPage.Devices), chip => DeviceAction(devices, chip), index: 2, count: 3));
+                // Side by side when the window is wide.
+                var grid = new AdaptiveGrid { MinTileWidth = 480, MaxTileWidth = Ui.CanvasColumn, Spacing = Perch.Core.Design.Material.HomeHubMetrics.SegmentedGap * 4, HorizontalAlignment = HorizontalAlignment.Stretch };
+                void Hub(string title, SymbolRegular symbol, HomeHubs.Row row, string page, Func<HomeHubs.Chip, Action?> chip) =>
+                    grid.Children.Add(HomeUi.HubRow(title, symbol, row.Status, row.Chips, row.More, () => ctx.Navigate(page), chip));
+                Hub("Your devices", SymbolRegular.Cursor24, people, HubPage.Devices, chip => DeviceAction(devices, chip));
+                Hub("Mouse & keyboard", SymbolRegular.Keyboard24, input, HubPage.Input, chip => ToolAction(ctx, chip));
+                Hub("Presenting", SymbolRegular.Sparkle24, presenting, HubPage.Presenting, chip => ToolAction(ctx, chip));
+                Hub("Desktop & windows", SymbolRegular.Desktop24, desktop, HubPage.Desktop, chip => ToolAction(ctx, chip));
+                Hub("Sound & displays", SymbolRegular.DualScreen24, media, HubPage.Media, chip => ToolAction(ctx, chip));
+                Hub("Perch", SymbolRegular.Settings24, perch, HubPage.Perch, chip => ToolAction(ctx, chip));
+                rowsHost.Children.Add(grid);
             }
         }
 
@@ -228,8 +236,6 @@ internal sealed class HomePage : PerchPage
     }
 
     // ---------------------------------------------------------------- pieces
-
-    private static FrameworkElement Spaced(FrameworkElement row) { row.Margin = new Thickness(0, 0, 0, Perch.Core.Design.Material.HomeHubMetrics.SegmentedGap); return row; }
 
     private static string Describe(HomeHubs.Row r) =>
         r.Status + "|" + string.Join(",", r.Chips.Select(c => $"{c.Id}/{c.Text}/{c.Battery}/{c.Charging}")) + "|" + r.More;
@@ -439,18 +445,33 @@ internal sealed class HomePage : PerchPage
     }
 
     /// <summary>A chip on the Presenting row opens the page for that tool.</summary>
-    private static Action? PresentingAction(PageContext ctx, HomeHubs.Chip chip)
+    private static Action? ToolAction(PageContext ctx, HomeHubs.Chip chip)
     {
         (string Page, string? Anchor)? target = chip.Id switch
         {
-            "Effects" or "Cursor Ring" => ("pointer.shared.effects", null),
+            "Cursor Ring" => ("pointer.shared.effects", null),
             "Keystrokes" => ("pointer.shared.keystrokes", null),
             "Keep Awake" => ("pointer.shared.keepawake", null),
             "Desktop" => ("pointer.shared.desktop", null),
             "Focus Dim" => ("pointer.shared.desktop", "dim.toggle"),
             "Hide Desktop" => ("pointer.shared.desktop", "desktop.hide"),
             "Mirror" => ("pointer.shared.mirror", null),
-            "Windows" => ("pointer.shared.workspaces", null),
+            "Workspaces" => ("pointer.shared.workspaces", null),
+            "Effects" => ("pointer.shared.effects", null),
+            "Zoom and Draw" => ("pointer.shared.zoomdraw", null),
+            "Teleprompter" => ("pointer.shared.teleprompter", null),
+            "Talk Timer" => ("pointer.shared.talktimer", null),
+            "Scenes" => ("pointer.shared.scenes", null),
+            "Audio" => ("pointer.shared.audio", null),
+            "Desk KVM" => ("pointer.shared.deskkvm", null),
+            "Pointer" => ("pointer.shared.speed", null),
+            "Wheel" => ("pointer.shared.wheel", null),
+            "Pointer tools" => ("pointer.shared.tools", null),
+            "Keyboard" => ("pointer.shared.keyboard", null),
+            "Macros" => ("macros", null),
+            "Automation" => ("automation", null),
+            "Backup" => ("sync.backup", null),
+            "Settings" => ("general", null),
             "Cursor Wrap" or "Auto Hide" => ("pointer.shared.tools", null),
             "Find my pointer" => ("pointer.shared.tools", "find.toggle"),
             "Always On Top" => ("pointer.shared.alwaysontop", null),
@@ -458,15 +479,6 @@ internal sealed class HomePage : PerchPage
         };
         if (target is not { } t) return null;
         return () => { if (t.Anchor != null && ctx.NavigateToAnchor != null) ctx.NavigateToAnchor(t.Page, t.Anchor); else ctx.Navigate(t.Page); };
-    }
-
-    private static Action? SharedAction(PageContext ctx, HomeHubs.Chip chip)
-    {
-        var page = chip.Id switch
-        {
-            "Pointer" => "pointer.shared.speed", "Wheel" => "pointer.shared.wheel", "Macros" => "macros", "Automation" => "automation", "Backup" => "sync.backup", _ => null,
-        };
-        return page == null ? null : () => ctx.Navigate(page);
     }
 
     private Action? DeviceAction(IReadOnlyList<DeviceInfo> devices, HomeHubs.Chip chip)

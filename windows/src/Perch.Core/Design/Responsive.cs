@@ -5,6 +5,13 @@ namespace Perch.Core.Design;
 
 public static class ResponsiveLayout
 {
+    /// <summary>The narrowest a column of settings sections can be, and the space between two.</summary>
+    public const double SectionColumnMinimum = 520, SectionColumnGap = 18;
+
+    /// <summary>How many columns of sections a page this wide takes: one to three.</summary>
+    public static int SectionColumns(double width) =>
+        double.IsFinite(width) ? (int)Math.Clamp((width + SectionColumnGap) / (SectionColumnMinimum + SectionColumnGap), 1, 3) : 1;
+
     /// <summary>The smallest the window can be (the Mac's is 640 by 520 too).</summary>
     public const double MinimumWindowWidth = 640, MinimumWindowHeight = 520;
     /// <summary>The size the window opens at.</summary>
@@ -58,7 +65,8 @@ public static class ResponsiveLayout
 /// </summary>
 public static class ShellLayout
 {
-    public const string HomeId = "home", PresentingHub = "hub.presenting", SharedHub = "hub.shared", DevicesHub = "hub.devices";
+    public const string HomeId = "home", PresentingHub = "hub.presenting", DevicesHub = "hub.devices",
+        InputHub = "hub.input", DesktopHub = "hub.desktop", MediaHub = "hub.media", PerchHub = "hub.perch";
 
     /// <summary>Whether the device sidebar shows: only on a page of a device, and only while that device is known.</summary>
     public static bool ShowsSidebar(bool isDevicePage, bool hasDevice) => isDevicePage && hasDevice;
@@ -72,18 +80,29 @@ public static class ShellLayout
     /// <summary>The width the sidebar column takes: nothing when there is no sidebar, or when it is a drawer.</summary>
     public static double SidebarColumn(bool sidebarShown, bool narrow, double sidebarWidth) => sidebarShown && !narrow ? sidebarWidth : 0;
 
+    /// <summary>The pages Mouse &amp; keyboard opens.</summary>
+    public static readonly IReadOnlySet<string> InputPages = new HashSet<string>
+    {
+        "pointer.shared.speed", "pointer.shared.wheel", "pointer.shared.tools", "pointer.shared.keyboard", "macros", "keyboards.keytester", "keyboards.typing",
+    };
+
     /// <summary>The pages Presenting opens.</summary>
     public static readonly IReadOnlySet<string> PresentingPages = new HashSet<string>
     {
-        "pointer.shared.effects", "pointer.shared.keystrokes", "pointer.shared.keepawake", "pointer.shared.desktop", "pointer.shared.mirror",
-        "pointer.shared.audio", "pointer.shared.teleprompter", "pointer.shared.talktimer", "pointer.shared.deskkvm", "pointer.shared.tools", "pointer.shared.alwaysontop", "pointer.shared.zoomdraw", "pointer.shared.scenes", "pointer.shared.workspaces",
+        "pointer.shared.effects", "pointer.shared.zoomdraw", "pointer.shared.teleprompter", "pointer.shared.talktimer", "pointer.shared.mirror", "pointer.shared.keystrokes", "pointer.shared.scenes",
     };
 
-    /// <summary>The pages Shared settings opens.</summary>
-    public static readonly IReadOnlySet<string> SharedPages = new HashSet<string>
+    /// <summary>The pages Desktop &amp; windows opens.</summary>
+    public static readonly IReadOnlySet<string> DesktopPages = new HashSet<string>
     {
-        "pointer.shared.speed", "pointer.shared.wheel", "macros", "pointer.shared.keyboard", "keyboards.keytester", "keyboards.typing", "automation", "sync.backup", "general",
+        "pointer.shared.workspaces", "pointer.shared.alwaysontop", "pointer.shared.desktop", "pointer.shared.keepawake",
     };
+
+    /// <summary>The pages Sound &amp; displays opens.</summary>
+    public static readonly IReadOnlySet<string> MediaPages = new HashSet<string> { "pointer.shared.audio", "pointer.shared.deskkvm" };
+
+    /// <summary>The pages Perch opens: its own settings.</summary>
+    public static readonly IReadOnlySet<string> PerchPages = new HashSet<string> { "automation", "sync.backup", "general" };
 
     /// <summary>The pages Your devices opens under "Manage" (they used to be reached only from the sidebar): the mice Perch has seen, and the Logitech receivers.</summary>
     public static readonly IReadOnlySet<string> DevicesPages = new HashSet<string> { "devices.mice", "logitech.overview" };
@@ -94,7 +113,10 @@ public static class ShellLayout
         if (id == HomeId) return HomeId;
         if (id.StartsWith("hub.", StringComparison.Ordinal)) return HomeId;
         if (PresentingPages.Contains(id)) return PresentingHub;
-        if (SharedPages.Contains(id)) return SharedHub;
+        if (InputPages.Contains(id)) return InputHub;
+        if (DesktopPages.Contains(id)) return DesktopHub;
+        if (MediaPages.Contains(id)) return MediaHub;
+        if (PerchPages.Contains(id)) return PerchHub;
         if (DevicesPages.Contains(id)) return DevicesHub;
         return HomeId;
     }

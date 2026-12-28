@@ -13,13 +13,24 @@ using TextBlock = System.Windows.Controls.TextBlock;
 namespace Perch.Windows.Pages;
 
 /// <summary>
-/// A hub's page: its title, and a grid of tiles (or, for Your devices, the device cards). Presenting's tiles sit under four quiet headings (Screen tools,
-/// Keep running, Camera and keys, Windows), as on the Mac, and the old "Desktop" tile is two honest ones, Hide Desktop and Focus Dim, each opening
-/// the one page at its own section. The way back is the shell's: it says where it goes and Alt+Left does the same.
+/// A hub's page: its title, and a grid of tiles (or, for Your devices, the device cards), under quiet headings where there are many, as on the Mac.
+/// Hide Desktop and Focus Dim are two tiles, each opening the one page at its own section. The way back is the shell's: it says where it goes and Alt+Left does the same.
 /// </summary>
 internal sealed class HubPage : PerchPage
 {
-    public const string Presenting = "hub.presenting", Shared = "hub.shared", Devices = "hub.devices";
+    public const string Presenting = ShellLayout.PresentingHub, Devices = ShellLayout.DevicesHub, Input = ShellLayout.InputHub,
+        Desktop = ShellLayout.DesktopHub, Media = ShellLayout.MediaHub, Perch = ShellLayout.PerchHub;
+
+    /// <summary>The hubs in the order Home lists them (and Ctrl+1 to Ctrl+6 open them).</summary>
+    public static readonly IReadOnlyList<(string Id, string Name, string Detail)> Groups = new[]
+    {
+        (Devices, "Your devices", "Choose a device to change its settings, buttons and effects."),
+        (Input, "Mouse & keyboard", "What every mouse and keyboard starts from, and tools to check them."),
+        (Presenting, "Presenting", "Tools for showing your screen."),
+        (Desktop, "Desktop & windows", "Arrange windows, tidy the desktop and keep the PC awake."),
+        (Media, "Sound & displays", "Speakers, microphones and monitors."),
+        (Perch, "Perch", "Automation, backup and Perch's own settings."),
+    };
 
     private readonly string id, title, detail;
     private readonly FeatureHost features;
@@ -46,21 +57,17 @@ internal sealed class HubPage : PerchPage
         if (ignoredLink == null) return;
         var hidden = features.HiddenDeviceCount();
         ignoredLink.Visibility = hidden > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (hidden > 0) ignoredLink.Content = Perch.Core.Devices.DeviceNoticeText.IgnoredLink(hidden);
+        if (hidden > 0) ignoredLink.Content = global::Perch.Core.Devices.DeviceNoticeText.IgnoredLink(hidden);
     }
 
     public override void Closed() { topTimer?.Stop(); topTimer = null; notices = null; devicesTop = null; ignoredLink = null; }
 
     /// <summary>The name a tool page's way-back button shows for a hub.</summary>
-    public static string NameOf(string hubId) => hubId switch { Presenting => "Presenting", Shared => "Shared settings", Devices => "Your devices", _ => "Home" };
+    public static string NameOf(string hubId) => Groups.FirstOrDefault(g => g.Id == hubId).Name ?? "Home";
 
-    /// <summary>The three hub pages.</summary>
-    public static IEnumerable<HubPage> All(FeatureHost features, Action<DeviceInfo> select)
-    {
-        yield return new HubPage(Presenting, "Presenting", "Tools for showing your screen.", features, select);
-        yield return new HubPage(Shared, "Shared settings", "Change things here once, then adjust any device on its own pages.", features, select);
-        yield return new HubPage(Devices, "Your devices", "Choose a device to change its settings, buttons and effects.", features, select);
-    }
+    /// <summary>The hub pages.</summary>
+    public static IEnumerable<HubPage> All(FeatureHost features, Action<DeviceInfo> select) =>
+        Groups.Select(g => new HubPage(g.Id, g.Name, g.Detail, features, select));
 
     private sealed record TileSpec(string Title, string Detail, SymbolRegular Symbol, string Page, string? Anchor = null);
 
@@ -69,36 +76,45 @@ internal sealed class HubPage : PerchPage
         var content = new List<UIElement>();
         switch (id)
         {
+            case Input:
+                content.AddRange(Group(ctx, "Pointer",
+                    new TileSpec("Pointer speed", "How fast the pointer goes when slowed", SymbolRegular.CursorHover24, "pointer.shared.speed"),
+                    new TileSpec("Wheel and scrolling", "Direction, smooth scrolling and ball scroll", SymbolRegular.ArrowSort24, "pointer.shared.wheel"),
+                    new TileSpec("Pointer tools", "Wrap the pointer, hide it when it rests, jump between displays", SymbolRegular.CursorClick24, "pointer.shared.tools"),
+                    new TileSpec("Find my pointer", "Double tap a key to light up the pointer", SymbolRegular.Flashlight24, "pointer.shared.tools", "find.toggle")));
+                content.AddRange(Group(ctx, "Keys",
+                    new TileSpec("Keyboard", "Make a key into Hyper: Ctrl, Alt, Win and Shift held together", SymbolRegular.Keyboard24, "pointer.shared.keyboard"),
+                    new TileSpec("Macros", "Lists of keys, text and clicks a button can play", SymbolRegular.RecordStop24, "macros"),
+                    new TileSpec("Key Tester", "See every key you press, held keys, repeat and chatter", SymbolRegular.KeyboardLayoutFloat24, "keyboards.keytester"),
+                    new TileSpec("Typing Test", "Speed, accuracy and the keys you miss", SymbolRegular.TextFont24, "keyboards.typing")));
+                break;
             case Presenting:
                 content.AddRange(Group(ctx, "Screen tools",
                     new TileSpec("Effects", "Spotlight, magnifier and the cursor ring", SymbolRegular.Sparkle24, "pointer.shared.effects"),
-                    new TileSpec("Pointer tools", "Wrap the pointer, hide it when it rests, jump between displays", SymbolRegular.CursorClick24, "pointer.shared.tools"),
-                    new TileSpec("Find my pointer", "Double tap a key to light up the pointer", SymbolRegular.Flashlight24, "pointer.shared.tools", "find.toggle"),
-                    new TileSpec("Zoom and Draw", "Freeze and zoom the screen, draw on it, and a break timer", SymbolRegular.ZoomIn24, "pointer.shared.zoomdraw")));
-                content.AddRange(Group(ctx, "Keep running",
-                    new TileSpec("Keep Awake", "Stop the PC sleeping, for a time or until you say", SymbolRegular.WeatherSunny24, "pointer.shared.keepawake"),
-                    new TileSpec("Hide Desktop", "Hide the desktop icons for a clean screen", SymbolRegular.Desktop24, "pointer.shared.desktop", "desktop.hide"),
-                    new TileSpec("Focus Dim", "Dim all but the window you are working in", SymbolRegular.WeatherMoon24, "pointer.shared.desktop", "dim.toggle")));
-                content.AddRange(Group(ctx, "Camera and keys",
-                    new TileSpec("Mirror", "Your camera in a small window over everything", SymbolRegular.Video24, "pointer.shared.mirror"),
-                    new TileSpec("Audio", "Switch speakers and microphones, hide unused devices, and keep muted devices muted", SymbolRegular.Speaker224, "pointer.shared.audio"),
+                    new TileSpec("Zoom and Draw", "Freeze and zoom the screen, draw on it, and a break timer", SymbolRegular.ZoomIn24, "pointer.shared.zoomdraw"),
                     new TileSpec("Teleprompter", "Floating script reader with Pace, Manual and local Voice follow", SymbolRegular.TextAlignJustifyLow24, "pointer.shared.teleprompter"),
-                    new TileSpec("Talk Timer", "Countdown timer with haptic pacing cues and a private pill", SymbolRegular.Timer24, "pointer.shared.talktimer"),
-                    new TileSpec("Desk KVM", "Monitor brightness, contrast, input switching and opt-in Easy-Switch", SymbolRegular.DualScreen24, "pointer.shared.deskkvm"),
-                    new TileSpec("Keystrokes", "Key caps on screen and keyboard sounds", SymbolRegular.Keyboard24, "pointer.shared.keystrokes")));
-                content.AddRange(Group(ctx, "Windows",
-                    new TileSpec("Always On Top", "Keep a window above all the others", SymbolRegular.Pin24, "pointer.shared.alwaysontop"),
-                    new TileSpec("Scenes", "Reversible bundles of presenting tools, audio and a workspace", SymbolRegular.Sparkle24, "pointer.shared.scenes"),
-                    new TileSpec("Workspaces", "Open a set of apps and put their windows in place with one click", SymbolRegular.AppsListDetail24, "pointer.shared.workspaces")));
+                    new TileSpec("Talk Timer", "Countdown timer with haptic pacing cues and a private pill", SymbolRegular.Timer24, "pointer.shared.talktimer")));
+                content.AddRange(Group(ctx, "Camera, keys and setups",
+                    new TileSpec("Mirror", "Your camera in a small window over everything", SymbolRegular.Video24, "pointer.shared.mirror"),
+                    new TileSpec("Keystrokes", "Key caps on screen and keyboard sounds", SymbolRegular.Keyboard24, "pointer.shared.keystrokes"),
+                    new TileSpec("Scenes", "Reversible bundles of presenting tools, audio and a workspace", SymbolRegular.Sparkle24, "pointer.shared.scenes")));
                 break;
-            case Shared:
+            case Desktop:
+                content.AddRange(Group(ctx, "Windows",
+                    new TileSpec("Workspaces", "Open a set of apps and put their windows in place with one click", SymbolRegular.AppsListDetail24, "pointer.shared.workspaces"),
+                    new TileSpec("Always On Top", "Keep a window above all the others", SymbolRegular.Pin24, "pointer.shared.alwaysontop")));
+                content.AddRange(Group(ctx, "Screen and power",
+                    new TileSpec("Hide Desktop", "Hide the desktop icons for a clean screen", SymbolRegular.Desktop24, "pointer.shared.desktop", "desktop.hide"),
+                    new TileSpec("Focus Dim", "Dim all but the window you are working in", SymbolRegular.WeatherMoon24, "pointer.shared.desktop", "dim.toggle"),
+                    new TileSpec("Keep Awake", "Stop the PC sleeping, for a time or until you say", SymbolRegular.WeatherSunny24, "pointer.shared.keepawake")));
+                break;
+            case Media:
                 content.AddRange(Group(ctx, null,
-                    new TileSpec("Pointer speed", "How fast the pointer goes when slowed", SymbolRegular.CursorHover24, "pointer.shared.speed"),
-                    new TileSpec("Wheel and scrolling", "Direction, smooth scrolling and ball scroll", SymbolRegular.ArrowSort24, "pointer.shared.wheel"),
-                    new TileSpec("Macros", "Lists of keys, text and clicks a button can play", SymbolRegular.RecordStop24, "macros"),
-                    new TileSpec("Keyboard", "Make a key into Hyper: Ctrl, Alt, Win and Shift held together", SymbolRegular.Keyboard24, "pointer.shared.keyboard"),
-                    new TileSpec("Key Tester", "See every key you press, held keys, repeat and chatter", SymbolRegular.KeyboardLayoutFloat24, "keyboards.keytester"),
-                    new TileSpec("Typing Test", "Speed, accuracy and the keys you miss", SymbolRegular.TextFont24, "keyboards.typing"),
+                    new TileSpec("Audio", "Switch speakers and microphones, hide unused devices, and keep muted devices muted", SymbolRegular.Speaker224, "pointer.shared.audio"),
+                    new TileSpec("Desk KVM", "Monitor brightness, contrast, input switching and opt-in Easy-Switch", SymbolRegular.DualScreen24, "pointer.shared.deskkvm")));
+                break;
+            case Perch:
+                content.AddRange(Group(ctx, null,
                     new TileSpec("Automation", "Stream Deck, Power Automate, scripts and links", SymbolRegular.Flash24, "automation"),
                     new TileSpec("Backup and sync", "Back up, and keep your PCs and Macs in step", SymbolRegular.ArrowSync24, "sync.backup"),
                     new TileSpec("Perch Settings", "Startup, appearance and the files Perch keeps", SymbolRegular.Settings24, "general")));

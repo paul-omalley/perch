@@ -352,7 +352,10 @@ internal sealed class KeysPage : BoardPage
         Grid.SetColumn(right, 1);
         grid.Children.Add(left);
         grid.Children.Add(right);
-        return Ui.Section(null, null, grid);
+        // The key and its picker stay together, across the page: never set beside another section.
+        var inspector = Ui.Section(null, null, grid);
+        SectionColumns.SetIsSection(inspector, false);
+        return inspector;
     }
 
     private int pickerTab;      // 0 the keys, 1 the native actions (only on a keyboard that takes them)
@@ -379,9 +382,11 @@ internal sealed class KeysPage : BoardPage
                 customTitle: KeyboardNotes.CustomGroupTitle(Board.VendorId, Board.ProductId), naming: naming, tapDances: Board.EntryCount(VialDynamicKind.TapDance));
             parts.Add(new KeycodePicker(groups, code => Choose(s.Row, s.Col, code), naming: naming, layerCount: Board.State.LayerCount));
         }
-        return Ui.Section("Choose what this key does",
+        var picker = Ui.Section("Choose what this key does",
             pickerTab == 1 ? "A native action is written to the keyboard as soon as you choose it, and read back to check. Unlock the keyboard first." : "Pick one from the list, or build a combination. It is written to the keyboard as soon as you choose.",
             parts.ToArray());
+        SectionColumns.SetIsSection(picker, false);
+        return picker;
     }
 
     private void ChooseNative(int row, int col, RmkKeyAction action)

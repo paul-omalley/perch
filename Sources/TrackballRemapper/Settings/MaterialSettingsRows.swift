@@ -15,7 +15,7 @@ struct MaterialSettingsPage<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) { content }
+            SectionColumns(spacing: 28) { content }
                 .padding(.horizontal, 28)
                 .padding(.top, 16)
                 .padding(.bottom, 32)
@@ -49,6 +49,51 @@ struct MaterialSettingsSection<Content: View>: View {
                     .padding(.horizontal, MaterialListMetrics.leadingSpace)
             }
         }
+        .layoutValue(key: IsSettingsSection.self, value: true)
+    }
+}
+
+/// Marks a view `SectionColumns` may set beside another.
+private struct IsSettingsSection: LayoutValueKey { static let defaultValue = false }
+
+/// A page's column: everything spans it, except that a run of sections is set side by side when there is room, each going to the shortest column so far.
+private struct SectionColumns: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: ShellLayout.sectionColumnMinimum, height: 0)).width
+        return CGSize(width: width, height: place(width: width, subviews: subviews).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (index, frame) in place(width: bounds.width, subviews: subviews).frames.enumerated() {
+            subviews[index].place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
+                                  proposal: ProposedViewSize(width: frame.width, height: frame.height))
+        }
+    }
+
+    private func place(width: CGFloat, subviews: Subviews) -> (frames: [CGRect], height: CGFloat) {
+        var frames: [CGRect] = []
+        var y: CGFloat = 0
+        var i = 0
+        while i < subviews.count {
+            var end = i + 1
+            if subviews[i][IsSettingsSection.self] {
+                while end < subviews.count && subviews[end][IsSettingsSection.self] { end += 1 }
+            }
+            let columns = max(1, min(ShellLayout.sectionColumns(forWidth: width, spacing: spacing), end - i))
+            let column = max(0, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
+            var bottoms = [CGFloat](repeating: y, count: columns)
+            for j in i..<end {
+                let height = subviews[j].sizeThatFits(ProposedViewSize(width: column, height: nil)).height
+                let at = bottoms.indices.min { bottoms[$0] < bottoms[$1] } ?? 0
+                frames.append(CGRect(x: CGFloat(at) * (column + spacing), y: bottoms[at], width: column, height: height))
+                bottoms[at] += height + spacing
+            }
+            y = bottoms.max() ?? y
+            i = end
+        }
+        return (frames, max(0, y - spacing))
     }
 }
 

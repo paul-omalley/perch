@@ -104,9 +104,9 @@ enum SettingsShellAccessibilityCheck {
         for _ in 0..<12 where !focused(host).contains("Presenting") { press(tab: window, back: true); settle(host, 1, 0.06) }
         check(focused(host).contains("Presenting"), "\(Int(width)): Shift-Tab comes back to the navigation (\(focused(host)))")
         key(window, String(UnicodeScalar(UInt32(NSDownArrowFunctionKey))!), 125, function: true); settle(host, 2)
-        check(focused(host).contains("Shared settings") && nav.screen == .hub(.presenting), "\(Int(width)): Down moves focus to Shared settings and does not choose (\(focused(host)), \(nav.screen))")
+        check(focused(host).contains("Desktop & windows") && nav.screen == .hub(.presenting), "\(Int(width)): Down moves focus to Desktop & windows and does not choose (\(focused(host)), \(nav.screen))")
         key(window, returnKey.0, returnKey.1); settle(host, 6)
-        check(nav.screen == .hub(.shared), "\(Int(width)): Return chooses it (\(nav.screen))")
+        check(nav.screen == .hub(.desktop), "\(Int(width)): Return chooses it (\(nav.screen))")
         // The back stack: Back returns to Presenting, as Command-[ does (the Go menu calls the same `back()`).
         if let back = nodes(host).first(where: { $0.label == "Back to Presenting" }) {
             _ = MaterialAccessibilityCheck.performPress(back); settle(host, 6)
