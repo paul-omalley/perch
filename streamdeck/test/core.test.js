@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { MockPerch } from "../tools/mock-perch.js";
-import { KINDS, PerchClient, PerchOffline, StatePoller, automationFileCandidates, breakSecondsLeft, commandFor, countdown, readAutomation, runtimeAfter, viewFor } from "../com.paulomalley.perch.sdPlugin/bin/core.js";
+import { KINDS, PerchClient, PerchOffline, StatePoller, automationFileCandidates, breakSecondsLeft, commandFor, countdown, readAutomation, runtimeAfter, viewFor, EventStream } from "../com.paulomalley.perch.sdPlugin/bin/core.js";
 
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), "perch-sd-")), "automation.json");
 const clientFor = (file) => new PerchClient({ readAutomationFile: () => readAutomation([file]), timeoutMs: 1000 });
@@ -189,7 +189,7 @@ test("the server refuses the wrong token, browser requests and other hosts", asy
   const file = tmp();
   const mock = await new MockPerch({ file }).start();
   try {
-    const url = `http://127.0.0.1:${mock.port}/v1/state`;
+    const url = `http://127.0.0.1:${mock.port}/v2/state`;
     assert.equal((await fetch(url)).status, 401);
     assert.equal((await fetch(url, { headers: { Authorization: "Bearer nope" } })).status, 401);
     assert.equal((await fetch(url, { headers: { Authorization: `Bearer ${mock.token}`, Origin: "https://evil.example" } })).status, 403);
@@ -356,3 +356,68 @@ test("the mock runs the new commands the way Perch words them", async () => {
     assert.match((await client.command("workspace.run", { name: "Nowhere" })).error, /No workspace/);
   } finally { await mock.stop(); }
 });
+
+test("workspaces come from Perch", async () => {
+  const file = tmp();
+  const mock = await new MockPerch({ file }).start();
+  try {
+    assert.equal((await clientFor(file).workspaces())[0].name, "Morning setup");
+  } finally { await mock.stop(); }
+});
+
+test("the event stream says when something changed, and only then", async () => {
+  const file = tmp();
+  const mock = await new MockPerch({ file }).start();
+  let changes = 0, up = false;
+  const stream = new EventStream(clientFor(file), () => changes++, { onConnected: (c) => { up = c; }, retryMs: 20 });
+  try {
+    stream.start();
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(up, true);
+    assert.equal(changes, 0);
+    mock.emit();
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(changes, 1);
+  } finally { stream.stop(); await mock.stop(); }
+});
+
+test("scene and teleprompter buttons", () => {
+  const state = { features: {}, scene: { active: true, name: "Presenting" } };
+  assert.equal(viewFor("scene", state, { name: "presenting" }).state, 1);
+  assert.equal(viewFor("scene", state, { name: "Other" }).state, 0);
+  assert.deepEqual(commandFor("scene", { name: "Presenting" }), { command: "scene.toggle", args: { name: "Presenting" } });
+  assert.ok(commandFor("scene", {}).error);
+  assert.deepEqual(commandFor("teleprompter", {}), { command: "teleprompter.toggle", args: {} });
+  assert.deepEqual(commandFor("teleprompter", { press: "back" }), { command: "teleprompter.jump", args: { sections: -1 } });
+});
+
+test("asking again while a poll is out leaves one timer, not two", async () => {
+  let asked = 0, timers = 0, release;
+  const client = { state: () => { asked++; return new Promise((r) => { release = r; }); } };
+  const poller = new StatePoller(client, () => {}, { setTimer: () => ++timers, clearTimer: () => {} });
+  poller.start();
+  const again = poller.refreshNow();
+  release({});
+  await new Promise((r) => setImmediate(r));
+  release({});
+  await again;
+  assert.equal(asked, 2);
+  assert.equal(timers, 1);
+  poller.stop();
+});
+
+test("a command that may have arrived is not sent twice", async () => {
+  let posts = 0;
+  const client = new PerchClient({ readAutomationFile: () => ({ port: 1, token: "t" }), fetchImpl: async () => { posts++; throw new Error("timed out"); } });
+  await assert.rejects(client.command("scene.toggle", { name: "x" }), PerchOffline);
+  assert.equal(posts, 1);
+});
+
+test("an old Perch says it needs updating, and a scene button follows what it turned on", () => {
+  assert.equal(viewFor("focusDim", { outdated: true }).title, "Update\nPerch");
+  const state = { scene: { active: true, id: "s1", name: "Live Demo" } };
+  const runtime = runtimeAfter("scene", { command: "scene.toggle" }, {}, 0, state);
+  assert.equal(viewFor("scene", state, { name: "Live" }, 0, runtime).state, 1);
+  assert.equal(viewFor("scene", state, { name: "s1" }).state, 1);
+});
+

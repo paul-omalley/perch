@@ -83,3 +83,4 @@ No Mac is available, so none of this has been compiled or its Swift tests run:
 - Also in 2.31.0: fixed the Windows tray panel hanging off the screen on its first open (unverified by hand).
 - 2.31.1: fixed Open Perch at login on Windows (stale or disabled entry). Not yet tried by hand: signing out and in.
 - 2.32.0: translated shortcuts (Windows: Mac-style; Mac: Windows-style). Not yet tried by hand; Mac not compiled. On the Mac, redo and custom targets use US key positions, so non-QWERTY layouts need checking. The Mac catch-up (held until a Mac is available) moves to a later version.
+- 2.33.0: K part 1, the Stream Deck plugin on /v2 with events, Scene and Teleprompter buttons, a workspace list. Tested against the mock only; not yet tried on a real Stream Deck or a running Perch. Next: audio commands, Audio buttons, dials and Raycast (2.34.0), then perch mcp (2.35.0).

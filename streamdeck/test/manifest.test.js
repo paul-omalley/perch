@@ -16,7 +16,7 @@ const pluginDir = new URL('../com.paulomalley.perch.sdPlugin/', import.meta.url)
 
 test('the manifest has one action for every kind of button, with its pictures and settings panel on disk', async () => {
   const { KINDS } = await import('../com.paulomalley.perch.sdPlugin/bin/core.js');
-  assert.equal(manifest.Version, '1.1.0.0');
+  assert.equal(manifest.Version, '1.2.0.0');
   assert.deepEqual(manifest.Actions.map(a => a.UUID).sort(), Object.values(KINDS).map(k => k.id).sort());
   assert.equal(new Set(manifest.Actions.map(a => a.UUID)).size, manifest.Actions.length);
   for (const action of manifest.Actions) {
@@ -36,6 +36,6 @@ test('the new buttons are in the manifest with the right states and names', () =
 
 test('the plugin and package versions agree with the manifest', () => {
   for (const file of ['../package.json', '../com.paulomalley.perch.sdPlugin/package.json']) {
-    assert.equal(JSON.parse(fs.readFileSync(new URL(file, import.meta.url))).version, '1.1.0', file);
+    assert.equal(JSON.parse(fs.readFileSync(new URL(file, import.meta.url))).version, '1.2.0', file);
   }
 });

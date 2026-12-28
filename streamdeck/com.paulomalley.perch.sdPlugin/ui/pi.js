@@ -1,11 +1,21 @@
 // The settings panel for a button: draws the fields in window.PI_FIELDS and saves them as the button's settings.
-let socket, uuid, settings = {};
+let socket, uuid, settings = {}, workspaces = [];
 
 function connectElgatoStreamDeckSocket(port, propertyInspectorUUID, registerEvent, info, actionInfo) {
   uuid = propertyInspectorUUID;
   settings = (JSON.parse(actionInfo).payload || {}).settings || {};
   socket = new WebSocket("ws://127.0.0.1:" + port);
-  socket.onopen = () => socket.send(JSON.stringify({ event: registerEvent, uuid }));
+  socket.onopen = () => {
+    socket.send(JSON.stringify({ event: registerEvent, uuid }));
+    const action = JSON.parse(actionInfo).action;
+    if (window.PI_FIELDS.some((f) => f.type === "workspaces")) socket.send(JSON.stringify({ event: "sendToPlugin", context: uuid, action, payload: { event: "getWorkspaces" } }));
+  };
+  socket.onmessage = (message) => {
+    const data = JSON.parse(message.data);
+    if (data.event !== "sendToPropertyInspector" || data.payload.event !== "workspaces") return;
+    workspaces = data.payload.workspaces;
+    draw();
+  };
   draw();
 }
 
@@ -23,6 +33,12 @@ function draw() {
     if (f.type === "select") {
       input = document.createElement("select");
       for (const [value, text] of f.options) { const o = document.createElement("option"); o.value = value; o.textContent = text; input.appendChild(o); }
+    } else if (f.type === "workspaces") {
+      input = document.createElement("select");
+      const names = workspaces.map((w) => w.name);
+      // What is saved stays choosable even when Perch is not running or no longer lists it.
+      if (settings[f.key] && !names.includes(settings[f.key])) names.unshift(settings[f.key]);
+      for (const name of ["", ...names]) { const o = document.createElement("option"); o.value = name; o.textContent = name || "Choose a workspace"; input.appendChild(o); }
     } else if (f.type === "textarea") { input = document.createElement("textarea"); }
     else { input = document.createElement("input"); input.type = f.type; }
     if (f.placeholder) input.placeholder = f.placeholder;

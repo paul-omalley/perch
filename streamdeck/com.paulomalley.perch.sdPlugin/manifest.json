@@ -1,8 +1,8 @@
 {
   "Name": "Perch",
   "Author": "Paul O'Malley",
-  "Description": "Control Perch from your Stream Deck: Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, the cursor tools, Find my pointer, Always On Top, Zoom, Draw, Mouse Jump, the break timer, workspaces, scrolling and any Perch action.",
-  "Version": "1.1.0.0",
+  "Description": "Control Perch from your Stream Deck: Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, the cursor tools, Find my pointer, Always On Top, Zoom, Draw, Mouse Jump, the break timer, workspaces, scenes, the teleprompter, scrolling and any Perch action.",
+  "Version": "1.2.0.0",
   "UUID": "com.paulomalley.perch",
   "Icon": "imgs/plugin",
   "Category": "Perch",
@@ -548,6 +548,57 @@
       "States": [
         {
           "Image": "imgs/workspace",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Scene",
+      "UUID": "com.paulomalley.perch.scene",
+      "Icon": "imgs/scene-list",
+      "Tooltip": "Turn a Perch scene on, or off again. Lit while it is on.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
+      "PropertyInspectorPath": "ui/scene.html",
+      "States": [
+        {
+          "Image": "imgs/scene-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/scene-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Teleprompter",
+      "UUID": "com.paulomalley.perch.teleprompter",
+      "Icon": "imgs/teleprompter-list",
+      "Tooltip": "Show the teleprompter, play or pause it, or move by a section.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
+      "PropertyInspectorPath": "ui/teleprompter.html",
+      "States": [
+        {
+          "Image": "imgs/teleprompter",
           "ShowTitle": true,
           "TitleAlignment": "bottom",
           "FontSize": 11,

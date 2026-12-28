@@ -34,6 +34,8 @@ const ACTIONS = [
   { kind: "mouseJump", glyph: "mouseJump", toggle: false, tip: "Show the map of your displays and jump the pointer to one." },
   { kind: "breakTimer", glyph: "breakTimer", toggle: true, tip: "Start a full-screen break timer on the pointer's display. Press again to end it. Lit with the time left while it runs.", pi: "breaktimer" },
   { kind: "workspace", glyph: "workspace", toggle: false, tip: "Open a Perch workspace: its apps, with their windows put in place.", pi: "workspace" },
+  { kind: "scene", glyph: "scene", toggle: true, tip: "Turn a Perch scene on, or off again. Lit while it is on.", pi: "scene" },
+  { kind: "teleprompter", glyph: "teleprompter", toggle: false, tip: "Show the teleprompter, play or pause it, or move by a section.", pi: "teleprompter" },
   { kind: "runAction", glyph: "runAction", toggle: false, tip: "Run any Perch button action by its id (for example snapLeft).", pi: "runaction" },
   { kind: "command", glyph: "command", toggle: false, tip: "Send any Perch automation command, with JSON arguments if it needs them.", pi: "command" },
 ];
@@ -49,8 +51,8 @@ const state = (image) => ({ Image: image, ShowTitle: true, TitleAlignment: "bott
 const manifest = {
   Name: "Perch",
   Author: "Paul O'Malley",
-  Description: "Control Perch from your Stream Deck: Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, the cursor tools, Find my pointer, Always On Top, Zoom, Draw, Mouse Jump, the break timer, workspaces, scrolling and any Perch action.",
-  Version: "1.1.0.0",
+  Description: "Control Perch from your Stream Deck: Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, the cursor tools, Find my pointer, Always On Top, Zoom, Draw, Mouse Jump, the break timer, workspaces, scenes, the teleprompter, scrolling and any Perch action.",
+  Version: "1.2.0.0",
   UUID: "com.paulomalley.perch",
   Icon: "imgs/plugin",
   Category: "Perch",
@@ -94,9 +96,15 @@ const PANELS = {
     { key: "minutes", label: "Minutes", type: "number", placeholder: "Perch's own length (10)" },
   ], note: "From 1 to 180. Leave it empty to use the length set in Perch (Settings, Zoom and Draw). Pressing the button again while the countdown shows ends the break. The countdown is the button's own: Perch does not say whether a break is showing." },
   workspace: { heading: "Workspace", fields: [
-    { key: "name", label: "Workspace", type: "text", placeholder: "Morning setup" },
+    { key: "name", label: "Workspace", type: "workspaces" },
     { key: "title", label: "Label", type: "text", placeholder: "Morning" },
-  ], note: "The workspace's name, as in Perch's Workspaces list (or a part of it that fits only one). Perch opens its apps and puts their windows in place." },
+  ], note: "The list comes from Perch, so keep it running. Perch opens the workspace's apps and puts their windows in place." },
+  scene: { heading: "Scene", fields: [
+    { key: "name", label: "Scene", type: "text", placeholder: "Live Demo" },
+  ], note: "The scene's name, as in Perch's Scenes page. Pressing again while it is on turns it off." },
+  teleprompter: { heading: "Teleprompter", fields: [
+    { key: "press", label: "When pressed", type: "select", options: [["show", "Show or hide it"], ["play", "Play or pause"], ["next", "Next section"], ["back", "Previous section"]] },
+  ], note: "Play and the section buttons act on the script that is open." },
   runaction: { heading: "Run Action", fields: [
     { key: "id", label: "Action id", type: "text", placeholder: "snapLeft" },
     { key: "title", label: "Label", type: "text", placeholder: "Snap left" },
@@ -124,13 +132,23 @@ h1 { font-size: 13px; margin: 0 0 10px; color: #fff; }
 .note { color: #8a8a8a; margin-top: 12px; line-height: 1.4; }
 `);
 write("ui/pi.js", `// The settings panel for a button: draws the fields in window.PI_FIELDS and saves them as the button's settings.
-let socket, uuid, settings = {};
+let socket, uuid, settings = {}, workspaces = [];
 
 function connectElgatoStreamDeckSocket(port, propertyInspectorUUID, registerEvent, info, actionInfo) {
   uuid = propertyInspectorUUID;
   settings = (JSON.parse(actionInfo).payload || {}).settings || {};
   socket = new WebSocket("ws://127.0.0.1:" + port);
-  socket.onopen = () => socket.send(JSON.stringify({ event: registerEvent, uuid }));
+  socket.onopen = () => {
+    socket.send(JSON.stringify({ event: registerEvent, uuid }));
+    const action = JSON.parse(actionInfo).action;
+    if (window.PI_FIELDS.some((f) => f.type === "workspaces")) socket.send(JSON.stringify({ event: "sendToPlugin", context: uuid, action, payload: { event: "getWorkspaces" } }));
+  };
+  socket.onmessage = (message) => {
+    const data = JSON.parse(message.data);
+    if (data.event !== "sendToPropertyInspector" || data.payload.event !== "workspaces") return;
+    workspaces = data.payload.workspaces;
+    draw();
+  };
   draw();
 }
 
@@ -148,6 +166,12 @@ function draw() {
     if (f.type === "select") {
       input = document.createElement("select");
       for (const [value, text] of f.options) { const o = document.createElement("option"); o.value = value; o.textContent = text; input.appendChild(o); }
+    } else if (f.type === "workspaces") {
+      input = document.createElement("select");
+      const names = workspaces.map((w) => w.name);
+      // What is saved stays choosable even when Perch is not running or no longer lists it.
+      if (settings[f.key] && !names.includes(settings[f.key])) names.unshift(settings[f.key]);
+      for (const name of ["", ...names]) { const o = document.createElement("option"); o.value = name; o.textContent = name || "Choose a workspace"; input.appendChild(o); }
     } else if (f.type === "textarea") { input = document.createElement("textarea"); }
     else { input = document.createElement("input"); input.type = f.type; }
     if (f.placeholder) input.placeholder = f.placeholder;

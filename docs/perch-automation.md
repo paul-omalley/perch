@@ -172,7 +172,7 @@ The build: SwiftPM does not extract App Intents metadata, so `scripts/build-app.
 
 ## Stream Deck plugin
 
-A Node.js plugin (Stream Deck SDK, Node 20, version 1.1.0) that works on Mac and Windows. It reads `automation.json` (path per platform), polls `/v1/state` about every second, and sends commands to `/v1/command`. Each toggle shows on and off artwork from the state, and a button greys out and says "Perch not running" when the server cannot be reached.
+A Node.js plugin (Stream Deck SDK, Node 20, version 1.2.0) that works on Mac and Windows. It reads `automation.json` (path per platform), reads `/v2/state` about every second and at once when `/v2/events` says something changed, and sends commands to `/v2/command` (the Perch Command button stays on `/v1/command`, which is lenient about argument types). See docs/cli-api-v2.md.
 
 | Button | Press sends | Lit from |
 |:--|:--|:--|
@@ -186,7 +186,8 @@ A Node.js plugin (Stream Deck SDK, Node 20, version 1.1.0) that works on Mac and
 | Pause Perch | `perch.toggle` | `paused` |
 | Scroll Direction, Smooth Scrolling | `setting.set` for `scroll.direction` (cycles) and `scroll.smooth` | the same settings |
 | Zoom, Draw, Mouse Jump | `zoom.show`, `draw.show`, `mouse-jump.show` | not lit |
-| Teleprompter (Mac; Run Action or Perch Command) | `teleprompter.toggle`, `teleprompter.toggle-play` | not lit (`teleprompter` in `/v2/state`) |
+| Teleprompter | `teleprompter.toggle`, `teleprompter.toggle-play` or `teleprompter.jump` by a section, from the button's settings | not lit |
+| Scene | `scene.toggle` with `name` | `scene` |
 | Break Timer | `break.start` (with `minutes` 1 to 180 when the button has them), then `break.stop` while its countdown shows | not in the state: the button counts down the break it started |
 | Workspace | `workspace.run` with `name` from the button's settings (guarded; allowed because the plugin has the token) | not lit |
 | Run Action, Perch Command | `action.run` with `id`; any command with JSON arguments | not lit |

@@ -1,6 +1,6 @@
 // The logic of the Perch Stream Deck plugin with nothing from Stream Deck in it, so it can be tested on its own: where Perch's
 // automation file is, talking to Perch's local server (and finding it again when Perch restarts), what a button should show for a
-// given state, and what a button press should send. See docs/perch-automation.md for the protocol.
+// given state, and what a button press should send. See docs/cli-api-v2.md for the protocol.
 
 import fs from "node:fs";
 import os from "node:os";
@@ -11,16 +11,17 @@ import path from "node:path";
 /** The places the file can be, most likely first. `PERCH_AUTOMATION_FILE` wins (that is how the tests point at a mock). */
 export function automationFileCandidates({ env = process.env, platform = process.platform, home = os.homedir() } = {}) {
   if (env.PERCH_AUTOMATION_FILE) return [env.PERCH_AUTOMATION_FILE];
+  const { join } = platform === "win32" ? path.win32 : path.posix;       // the paths of the platform asked about
   if (platform === "win32") {
-    const roaming = env.APPDATA || path.join(home, "AppData", "Roaming");
-    const local = env.LOCALAPPDATA || path.join(home, "AppData", "Local");
+    const roaming = env.APPDATA || join(home, "AppData", "Roaming");
+    const local = env.LOCALAPPDATA || join(home, "AppData", "Local");
     return [
-      path.join(roaming, "Perch", "automation.json"),             // where Perch for Windows keeps its data
-      path.join(roaming, "TrackballRemapper", "automation.json"), // the name the Mac app uses
-      path.join(local, "Perch", "automation.json"),
+      join(roaming, "Perch", "automation.json"),             // where Perch for Windows keeps its data
+      join(roaming, "TrackballRemapper", "automation.json"), // the name the Mac app uses
+      join(local, "Perch", "automation.json"),
     ];
   }
-  return [path.join(home, "Library", "Application Support", "TrackballRemapper", "automation.json")];
+  return [join(home, "Library", "Application Support", "TrackballRemapper", "automation.json")];
 }
 
 /** The contents of the first usable automation file, or null. */
@@ -52,7 +53,7 @@ export class PerchClient {
 
   async #request(method, route, body) {
     if (!this.automation) this.automation = this.readAutomationFile();
-    if (!this.automation) throw new PerchOffline("Perch is not running");
+    if (!this.automation) throw new PerchOffline("Perch is not running", { notSent: true });
     const { port, token } = this.automation;
     let response;
     try {
@@ -62,13 +63,14 @@ export class PerchClient {
         body: body ? JSON.stringify(body) : undefined,
         signal: AbortSignal.timeout(this.timeoutMs),
       });
-    } catch {
+    } catch (error) {
       this.automation = null;                               // look the file up again next time
-      throw new PerchOffline("Perch is not answering");
+      // A refused connection never reached Perch. Anything else (a timeout above all) may have, and may still be running.
+      throw new PerchOffline("Perch is not answering", { notSent: error?.cause?.code === "ECONNREFUSED" });
     }
     if (response.status === 401) {
       this.automation = null;                               // a new token: read it again
-      throw new PerchOffline("Perch refused the token");
+      throw new PerchOffline("Perch refused the token", { notSent: true });
     }
     const json = await response.json().catch(() => ({}));
     return { status: response.status, json };
@@ -78,26 +80,87 @@ export class PerchClient {
   async #withRetry(method, route, body) {
     try { return await this.#request(method, route, body); }
     catch (error) {
-      if (!(error instanceof PerchOffline)) throw error;
+      // Asking twice is harmless; doing twice is not (a toggle would undo itself), so a command is resent only if it never arrived.
+      if (!(error instanceof PerchOffline) || (method !== "GET" && !error.notSent)) throw error;
       return await this.#request(method, route, body);       // #request re-reads the file because it was cleared
     }
   }
 
   /** The state snapshot, or throws PerchOffline. */
   async state() {
-    const { status, json } = await this.#withRetry("GET", "/v1/state");
-    if (status !== 200) throw new PerchOffline(`Perch answered ${status}`);
-    return json;
+    const { status, json } = await this.#withRetry("GET", "/v2/state");
+    if (status !== 200 || !json.ok) throw new PerchOffline(`Perch answered ${status}`, { outdated: status === 404 });
+    return json.data;
   }
 
   /** Run a command. Returns { ok, message, error, state }. Throws PerchOffline when Perch cannot be reached. */
-  async command(command, args = {}) {
-    const { json } = await this.#withRetry("POST", "/v1/command", { command, args });
-    return json;
+  async command(command, args = {}, { legacy = false } = {}) {
+    // The Perch Command button's arguments are typed by hand, so it stays on /v1, which reads "30" as a number and ignores extras.
+    if (legacy) return (await this.#withRetry("POST", "/v1/command", { command, args })).json;
+    const { json } = await this.#withRetry("POST", "/v2/command", { command, args });
+    return json.ok ? { ok: true, message: json.data?.message, state: json.data?.state } : { ok: false, error: json.error?.message };
+  }
+
+  /** The workspaces' ids and names, in Perch's order. */
+  async workspaces() {
+    const { status, json } = await this.#withRetry("GET", "/v2/workspaces?limit=1000");
+    if (status !== 200 || !json.ok) throw new PerchOffline(`Perch answered ${status}`);
+    return (json.data.items ?? []).map(({ id, name }) => ({ id, name }));
   }
 }
 
-export class PerchOffline extends Error {}
+export class PerchOffline extends Error {
+  constructor(message, { notSent = false, outdated = false } = {}) { super(message); this.notSent = notSent; this.outdated = outdated; }
+}
+
+// ---------------------------------------------------------------- Perch's event stream
+
+/**
+ * Listens to GET /v2/events so a button follows a change made in Perch at once. It carries no state: `onChange` means "ask again".
+ * It reconnects for as long as it runs; `onConnected` says whether the stream is up, so the poller can ease off.
+ */
+export class EventStream {
+  constructor(client, onChange, { onConnected = () => {}, retryMs = 3000, fetchImpl = globalThis.fetch } = {}) {
+    this.client = client; this.onChange = onChange; this.onConnected = onConnected; this.retryMs = retryMs; this.fetch = fetchImpl;
+    this.abort = null; this.timer = null; this.wake = null;
+  }
+
+  start() {
+    if (this.abort) return;
+    this.abort = new AbortController();
+    this.#run(this.abort.signal);
+  }
+
+  stop() {
+    this.abort?.abort(); this.abort = null;
+    clearTimeout(this.timer); this.wake?.();
+  }
+
+  async #run(signal) {
+    while (!signal.aborted) {
+      try {
+        const automation = this.client.readAutomationFile();
+        if (automation) {
+          const response = await this.fetch(`http://127.0.0.1:${automation.port}/v2/events?types=feature.changed,setting.changed,workspace.changed`,
+            { headers: { Authorization: `Bearer ${automation.token}` }, signal });
+          if (response.ok) {
+            this.onConnected(true);
+            let text = "";
+            for await (const chunk of response.body) {
+              text += Buffer.from(chunk).toString("utf8");
+              const events = text.split("\n\n");
+              text = events.pop();                                 // the last piece may be half an event
+              if (events.some((e) => /^event: (?!stream\.hello)/m.test(e))) this.onChange();
+            }
+          }
+        }
+      } catch { /* not running, restarting or stopped: try again */ }
+      this.onConnected(false);
+      if (signal.aborted) break;
+      await new Promise((resolve) => { this.wake = resolve; this.timer = setTimeout(resolve, this.retryMs); });
+    }
+  }
+}
 
 // ---------------------------------------------------------------- one poller for every button
 
@@ -120,11 +183,21 @@ export class StatePoller {
     if (this.running) await this.#tick();
   }
 
-  async #tick() {
+  /** One request at a time: asking while one is out means "once more after it", so there is only ever one timer. */
+  #tick() {
+    if (this.busy) { this.again = true; return this.busy; }
+    this.busy = this.#poll().finally(() => { this.busy = null; });
+    return this.busy;
+  }
+
+  async #poll() {
     let state = null;
-    try { state = await this.client.state(); } catch { state = null; }
-    this.last = state;
-    try { this.onState(state); } catch { /* a listener's mistake must not stop the polling */ }
+    do {
+      this.again = false;
+      try { state = await this.client.state(); } catch (error) { state = error?.outdated ? { outdated: true } : null; }
+      this.last = state;
+      try { this.onState(state); } catch { /* a listener's mistake must not stop the polling */ }
+    } while (this.again && this.running);
     if (this.running) this.timer = this.setTimer(() => this.#tick(), state ? this.intervalMs : this.offlineIntervalMs);
   }
 }
@@ -154,11 +227,21 @@ export const KINDS = {
   mouseJump:   { id: "com.paulomalley.perch.mousejump",   label: "Mouse Jump" },
   breakTimer:  { id: "com.paulomalley.perch.breaktimer",  label: "Break Timer" },
   workspace:   { id: "com.paulomalley.perch.workspace",   label: "Workspace" },
+  scene:       { id: "com.paulomalley.perch.scene",       label: "Scene" },
+  teleprompter: { id: "com.paulomalley.perch.teleprompter", label: "Teleprompter" },
   pause:       { id: "com.paulomalley.perch.pause",       label: "Pause Perch",  prefix: "perch" },
   scrollDirection: { id: "com.paulomalley.perch.scrolldirection", label: "Scroll Direction" },
   smoothScroll:    { id: "com.paulomalley.perch.smoothscroll",    label: "Smooth Scrolling" },
   runAction:   { id: "com.paulomalley.perch.runaction",   label: "Run Action" },
   command:     { id: "com.paulomalley.perch.command",     label: "Perch Command" },
+};
+
+/** What a Teleprompter button can do, and the command for each. */
+export const TELEPROMPTER_PRESSES = {
+  show: { title: "Tele-\nprompter", command: "teleprompter.toggle", args: {} },
+  play: { title: "Play /\nPause", command: "teleprompter.toggle-play", args: {} },
+  next: { title: "Next\nsection", command: "teleprompter.jump", args: { sections: 1 } },
+  back: { title: "Previous\nsection", command: "teleprompter.jump", args: { sections: -1 } },
 };
 
 export const SCROLL_DIRECTIONS = ["natural", "traditional", "system"];
@@ -176,6 +259,7 @@ export function countdown(seconds) {
 export function viewFor(kindName, state, settings = {}, now = Date.now(), runtime = {}) {
   const kind = KINDS[kindName];
   if (!state) return { state: 0, title: "Perch\nnot running", offline: true };
+  if (state.outdated) return { state: 0, title: "Update\nPerch", offline: true };
 
   switch (kindName) {
     case "keepAwake": {
@@ -217,6 +301,15 @@ export function viewFor(kindName, state, settings = {}, now = Date.now(), runtim
       const name = String(settings.name || "").trim();
       return { state: 0, title: String(settings.title || "").trim() || name || "Workspace", offline: false };
     }
+    case "scene": {
+      const name = String(settings.name || "").trim();
+      // The setting may be an id or part of a name, as Perch allows: the button also remembers what its own press turned on.
+      const active = state.scene?.active && name !== "" ? [state.scene.name, state.scene.id] : [];
+      const on = active.some((v) => v && [name, runtime.sceneName].some((w) => w && String(v).toLowerCase() === w.toLowerCase()));
+      return { state: on ? 1 : 0, title: name || "Scene", offline: false };
+    }
+    case "teleprompter":
+      return { state: 0, title: (TELEPROMPTER_PRESSES[settings.press] ?? TELEPROMPTER_PRESSES.show).title, offline: false };
     case "runAction":
       return { state: 0, title: (settings.title || "").trim() || (settings.id ? settings.id : "Run\nAction"), offline: false };
     case "command":
@@ -241,7 +334,8 @@ export function breakSecondsLeft(runtime = {}, now = Date.now()) {
 }
 
 /** What a button should remember once Perch has accepted its command (only the Break Timer remembers anything). */
-export function runtimeAfter(kindName, request, runtime = {}, now = Date.now()) {
+export function runtimeAfter(kindName, request, runtime = {}, now = Date.now(), state = null) {
+  if (kindName === "scene") return state?.scene?.active ? { ...runtime, sceneName: state.scene.name } : runtime;
   if (kindName !== "breakTimer") return runtime;
   if (request.command === "break.start") {
     const minutes = Number(request.args?.minutes) || DEFAULT_BREAK_MINUTES;
@@ -295,6 +389,14 @@ export function commandFor(kindName, settings = {}, state = null, runtime = {}, 
     case "workspace": {
       const name = String(settings.name || "").trim();
       return name ? { command: "workspace.run", args: { name } } : { error: "Set a workspace in the button's settings" };
+    }
+    case "scene": {
+      const name = String(settings.name || "").trim();
+      return name ? { command: "scene.toggle", args: { name } } : { error: "Set a scene in the button's settings" };
+    }
+    case "teleprompter": {
+      const { command, args } = TELEPROMPTER_PRESSES[settings.press] ?? TELEPROMPTER_PRESSES.show;
+      return { command, args };
     }
     case "pause":
       return { command: "perch.toggle", args: {} };
