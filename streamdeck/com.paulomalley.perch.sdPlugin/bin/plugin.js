@@ -34,8 +34,8 @@ function render(button, now = Date.now()) {
 function renderAll() { for (const button of buttons.values()) render(button); }
 
 const poller = new StatePoller(client, (state) => { latest = state; renderAll(); });
-// With the event stream up a change shows at once, so the poll (which still covers what has no event) can ease off.
-const events = new EventStream(client, () => poller.refreshNow(), { onConnected: (up) => { poller.intervalMs = up ? 3000 : 1000; } });
+// The stream shows most changes at once. The poll stays at a second, because not everything Perch changes raises an event.
+const events = new EventStream(client, () => poller.refreshNow());
 
 /** One class per kind of button; they differ only in the id in the manifest and the kind. */
 function makeAction(kindName) {
@@ -58,6 +58,7 @@ function makeAction(kindName) {
       const button = buttons.get(ev.action.id);
       if (!button) return;
       button.settings = ev.payload.settings ?? {};
+      button.runtime = { ...button.runtime, sceneName: null };
       button.shown = null;
       render(button);
     }
@@ -80,9 +81,9 @@ function makeAction(kindName) {
         return;
       }
       try {
-        const reply = await client.command(request.command, request.args);
+        const reply = await client.command(request.command, request.args, { legacy: kindName === "command" });
         if (reply.ok) {
-          if (button) button.runtime = runtimeAfter(kindName, request, button.runtime);
+          if (button) button.runtime = runtimeAfter(kindName, request, button.runtime, Date.now(), reply.state);
           if (reply.state) latest = reply.state;
           renderAll();
           await ev.action.showOk();

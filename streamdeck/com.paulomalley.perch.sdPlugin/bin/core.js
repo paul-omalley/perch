@@ -1,6 +1,6 @@
 // The logic of the Perch Stream Deck plugin with nothing from Stream Deck in it, so it can be tested on its own: where Perch's
 // automation file is, talking to Perch's local server (and finding it again when Perch restarts), what a button should show for a
-// given state, and what a button press should send. See docs/perch-automation.md for the protocol.
+// given state, and what a button press should send. See docs/cli-api-v2.md for the protocol.
 
 import fs from "node:fs";
 import os from "node:os";
@@ -53,7 +53,7 @@ export class PerchClient {
 
   async #request(method, route, body) {
     if (!this.automation) this.automation = this.readAutomationFile();
-    if (!this.automation) throw new PerchOffline("Perch is not running");
+    if (!this.automation) throw new PerchOffline("Perch is not running", { notSent: true });
     const { port, token } = this.automation;
     let response;
     try {
@@ -63,13 +63,14 @@ export class PerchClient {
         body: body ? JSON.stringify(body) : undefined,
         signal: AbortSignal.timeout(this.timeoutMs),
       });
-    } catch {
+    } catch (error) {
       this.automation = null;                               // look the file up again next time
-      throw new PerchOffline("Perch is not answering");
+      // A refused connection never reached Perch. Anything else (a timeout above all) may have, and may still be running.
+      throw new PerchOffline("Perch is not answering", { notSent: error?.cause?.code === "ECONNREFUSED" });
     }
     if (response.status === 401) {
       this.automation = null;                               // a new token: read it again
-      throw new PerchOffline("Perch refused the token");
+      throw new PerchOffline("Perch refused the token", { notSent: true });
     }
     const json = await response.json().catch(() => ({}));
     return { status: response.status, json };
@@ -79,7 +80,8 @@ export class PerchClient {
   async #withRetry(method, route, body) {
     try { return await this.#request(method, route, body); }
     catch (error) {
-      if (!(error instanceof PerchOffline)) throw error;
+      // Asking twice is harmless; doing twice is not (a toggle would undo itself), so a command is resent only if it never arrived.
+      if (!(error instanceof PerchOffline) || (method !== "GET" && !error.notSent)) throw error;
       return await this.#request(method, route, body);       // #request re-reads the file because it was cleared
     }
   }
@@ -87,12 +89,14 @@ export class PerchClient {
   /** The state snapshot, or throws PerchOffline. */
   async state() {
     const { status, json } = await this.#withRetry("GET", "/v2/state");
-    if (status !== 200 || !json.ok) throw new PerchOffline(`Perch answered ${status}`);
+    if (status !== 200 || !json.ok) throw new PerchOffline(`Perch answered ${status}`, { outdated: status === 404 });
     return json.data;
   }
 
   /** Run a command. Returns { ok, message, error, state }. Throws PerchOffline when Perch cannot be reached. */
-  async command(command, args = {}) {
+  async command(command, args = {}, { legacy = false } = {}) {
+    // The Perch Command button's arguments are typed by hand, so it stays on /v1, which reads "30" as a number and ignores extras.
+    if (legacy) return (await this.#withRetry("POST", "/v1/command", { command, args })).json;
     const { json } = await this.#withRetry("POST", "/v2/command", { command, args });
     return json.ok ? { ok: true, message: json.data?.message, state: json.data?.state } : { ok: false, error: json.error?.message };
   }
@@ -105,7 +109,9 @@ export class PerchClient {
   }
 }
 
-export class PerchOffline extends Error {}
+export class PerchOffline extends Error {
+  constructor(message, { notSent = false, outdated = false } = {}) { super(message); this.notSent = notSent; this.outdated = outdated; }
+}
 
 // ---------------------------------------------------------------- Perch's event stream
 
@@ -188,7 +194,7 @@ export class StatePoller {
     let state = null;
     do {
       this.again = false;
-      try { state = await this.client.state(); } catch { state = null; }
+      try { state = await this.client.state(); } catch (error) { state = error?.outdated ? { outdated: true } : null; }
       this.last = state;
       try { this.onState(state); } catch { /* a listener's mistake must not stop the polling */ }
     } while (this.again && this.running);
@@ -253,6 +259,7 @@ export function countdown(seconds) {
 export function viewFor(kindName, state, settings = {}, now = Date.now(), runtime = {}) {
   const kind = KINDS[kindName];
   if (!state) return { state: 0, title: "Perch\nnot running", offline: true };
+  if (state.outdated) return { state: 0, title: "Update\nPerch", offline: true };
 
   switch (kindName) {
     case "keepAwake": {
@@ -296,7 +303,9 @@ export function viewFor(kindName, state, settings = {}, now = Date.now(), runtim
     }
     case "scene": {
       const name = String(settings.name || "").trim();
-      const on = !!state.scene?.active && name !== "" && String(state.scene.name ?? "").toLowerCase() === name.toLowerCase();
+      // The setting may be an id or part of a name, as Perch allows: the button also remembers what its own press turned on.
+      const active = state.scene?.active && name !== "" ? [state.scene.name, state.scene.id] : [];
+      const on = active.some((v) => v && [name, runtime.sceneName].some((w) => w && String(v).toLowerCase() === w.toLowerCase()));
       return { state: on ? 1 : 0, title: name || "Scene", offline: false };
     }
     case "teleprompter":
@@ -325,7 +334,8 @@ export function breakSecondsLeft(runtime = {}, now = Date.now()) {
 }
 
 /** What a button should remember once Perch has accepted its command (only the Break Timer remembers anything). */
-export function runtimeAfter(kindName, request, runtime = {}, now = Date.now()) {
+export function runtimeAfter(kindName, request, runtime = {}, now = Date.now(), state = null) {
+  if (kindName === "scene") return state?.scene?.active ? { ...runtime, sceneName: state.scene.name } : runtime;
   if (kindName !== "breakTimer") return runtime;
   if (request.command === "break.start") {
     const minutes = Number(request.args?.minutes) || DEFAULT_BREAK_MINUTES;

@@ -99,15 +99,16 @@ export class MockPerch {
       res.on("close", () => this.streams.delete(res));
       return;
     }
-    if (req.method === "POST" && route === "/v2/command") {
+    if (req.method === "POST" && (route === "/v2/command" || route === "/v1/command")) {
       let body = "";
       req.on("data", (c) => { body += c; });
       req.on("end", () => {
         let request;
         try { request = JSON.parse(body); } catch { return this.#fail(res, 400, "invalid-argument", "Not JSON"); }
         const result = this.run(String(request.command || ""), request.args || {});
-        if (!result.ok) return this.#fail(res, 400, "invalid-argument", result.error);
-        this.#ok(res, { message: result.message, state: this.state() });
+        if (route === "/v1/command") this.#send(res, result.ok ? 200 : 400, { ...result, ...(result.ok ? { state: this.state() } : {}) });
+        else if (!result.ok) return this.#fail(res, 400, "invalid-argument", result.error);
+        else this.#ok(res, { message: result.message, state: this.state() });
         this.emit();
       });
       return;

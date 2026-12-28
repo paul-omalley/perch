@@ -49,10 +49,10 @@ internal sealed class AutomationService : IDisposable
         AppearanceSettings.AutomationChanged += Apply;
     }
 
-    /// <summary>One line per request in the log: method, route template, status, milliseconds, request id. The Stream Deck polls /v1/state about once a second, so that and a good /ping are not logged.</summary>
+    /// <summary>One line per request in the log: method, route template, status, milliseconds, request id. The Stream Deck asks for the state about once a second, so that and a good /ping are not logged.</summary>
     private static void LogRequest(string line)
     {
-        if (line.StartsWith("GET /v1/state 200", StringComparison.Ordinal) || line.StartsWith("GET /ping 200", StringComparison.Ordinal)) return;
+        if (line.StartsWith("GET /v1/state 200", StringComparison.Ordinal) || line.StartsWith("GET /v2/state 200", StringComparison.Ordinal) || line.StartsWith("GET /ping 200", StringComparison.Ordinal)) return;
         Log.Info("automation: " + line);
     }
 

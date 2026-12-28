@@ -100,7 +100,7 @@ const PANELS = {
     { key: "title", label: "Label", type: "text", placeholder: "Morning" },
   ], note: "The list comes from Perch, so keep it running. Perch opens the workspace's apps and puts their windows in place." },
   scene: { heading: "Scene", fields: [
-    { key: "name", label: "Scene", type: "text", placeholder: "Presenting" },
+    { key: "name", label: "Scene", type: "text", placeholder: "Live Demo" },
   ], note: "The scene's name, as in Perch's Scenes page. Pressing again while it is on turns it off." },
   teleprompter: { heading: "Teleprompter", fields: [
     { key: "press", label: "When pressed", type: "select", options: [["show", "Show or hide it"], ["play", "Play or pause"], ["next", "Next section"], ["back", "Previous section"]] },

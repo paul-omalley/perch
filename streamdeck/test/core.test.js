@@ -406,3 +406,18 @@ test("asking again while a poll is out leaves one timer, not two", async () => {
   poller.stop();
 });
 
+test("a command that may have arrived is not sent twice", async () => {
+  let posts = 0;
+  const client = new PerchClient({ readAutomationFile: () => ({ port: 1, token: "t" }), fetchImpl: async () => { posts++; throw new Error("timed out"); } });
+  await assert.rejects(client.command("scene.toggle", { name: "x" }), PerchOffline);
+  assert.equal(posts, 1);
+});
+
+test("an old Perch says it needs updating, and a scene button follows what it turned on", () => {
+  assert.equal(viewFor("focusDim", { outdated: true }).title, "Update\nPerch");
+  const state = { scene: { active: true, id: "s1", name: "Live Demo" } };
+  const runtime = runtimeAfter("scene", { command: "scene.toggle" }, {}, 0, state);
+  assert.equal(viewFor("scene", state, { name: "Live" }, 0, runtime).state, 1);
+  assert.equal(viewFor("scene", state, { name: "s1" }).state, 1);
+});
+
