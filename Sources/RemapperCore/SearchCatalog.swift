@@ -233,7 +233,7 @@ public enum SearchCatalog {
     /// Commands that are safe to run straight from the palette: harmless ones, so choosing one just does it. Reading and changing a setting by key is
     /// for scripts, so those two are left out (the settings themselves are found as settings), as are the teleprompter commands that need an argument.
     public static func runnableCommands() -> [AutomationCommandInfo] {
-        Automation.commands.filter { $0.safety == .safe && !["setting.get", "setting.set", "teleprompter.speed", "teleprompter.jump", "teleprompter.open", "talk-timer.adjust", "desk-kvm.brightness", "desk-kvm.contrast"].contains($0.id) }
+        Automation.commands.filter { $0.safety == .safe && !["setting.get", "setting.set", "teleprompter.speed", "teleprompter.jump", "teleprompter.open", "talk-timer.adjust", "desk-kvm.brightness", "desk-kvm.contrast", "audio.list"].contains($0.id) }
     }
 
     /// The command entries: what the automation commands are called on the Automation page, found by what they do.

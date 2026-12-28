@@ -234,6 +234,12 @@ public static class Automation
         list.Add(new("setting.set", "Change a setting", AutomationSafety.Safe, new[] { "key", "value" }, "Change one of the settings Perch lets automation use"));
         list.Add(new("action.run", "Run a button action", AutomationSafety.Guarded, new[] { "id" }, "Run any action from the catalogue, for example snapLeft"));
         list.Add(new("macro.run", "Run a macro", AutomationSafety.Guarded, new[] { "id" }, "Run a macro by its id or name"));
+        list.Add(new("audio.list", "List the audio devices", AutomationSafety.Safe, Array.Empty<string>(), "Every audio device, which are the defaults and which are muted"));
+        list.Add(new("audio.mute", "Mute a microphone or output", AutomationSafety.Guarded, new[] { "scope", "device" }, "Mute the default microphone, or the device and scope given (scope is input or output)"));
+        list.Add(new("audio.unmute", "Unmute a microphone or output", AutomationSafety.Guarded, new[] { "scope", "device" }, "Unmute the default microphone, or the device and scope given"));
+        list.Add(new("audio.toggle-mute", "Mute or unmute", AutomationSafety.Guarded, new[] { "scope", "device" }, "Toggle the mute of the default microphone, or of the device and scope given"));
+        list.Add(new("audio.output", "Choose the output", AutomationSafety.Guarded, new[] { "device" }, "Make a device the default output, by name or id"));
+        list.Add(new("audio.input", "Choose the microphone", AutomationSafety.Guarded, new[] { "device" }, "Make a device the default microphone, by name or id"));
         list.Add(new("workspace.run", "Run a workspace", AutomationSafety.Guarded, new[] { "id", "name" }, "Open the apps in a workspace and put their windows where it says (never closes anything)"));
         return list;
     }
@@ -478,6 +484,10 @@ public static class Automation
             case "scene" when positional.Count >= 3 && (positional[1].Equals("on", StringComparison.OrdinalIgnoreCase) || positional[1].Equals("toggle", StringComparison.OrdinalIgnoreCase)):
                 args["name"] = JsonValue.Create(string.Join(" ", positional.Skip(2)));
                 return new AutomationInvocation($"scene.{positional[1].ToLowerInvariant()}", args);
+            case "audio" when positional.Count >= 3:
+                var chosen = positional[1].ToLowerInvariant();
+                args["device"] = JsonValue.Create(string.Join(" ", positional.Skip(2)));
+                return new AutomationInvocation($"audio.{chosen}", args);
             case "state":
             case "commands":
             case "ping":

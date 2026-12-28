@@ -1,0 +1,4 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Audio</title><link rel="stylesheet" href="pi.css"></head>
+<body><h1>Audio</h1><div id="fields"></div><p class="note">The devices come from Perch, so keep it running. A mute button acts on whichever device is the default.</p>
+<script>window.PI_FIELDS = [{"key":"mode","label":"Button does","type":"select","options":[["micMute","Mute the microphone"],["outputMute","Mute the sound"],["output","Choose the output"],["input","Choose the microphone"]]},{"key":"device","label":"Device","type":"devices","showWhen":["mode","output","input"]}];</script><script src="pi.js"></script></body></html>

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 namespace Perch.Pointer.Core.Audio;
 
 /// <summary>One device row on the Audio settings page: every connected device, then each remembered device still listed.</summary>
@@ -141,15 +142,83 @@ public sealed class AudioController
     private string? heldLive;
 
     /// <summary>Whether a microphone is silent right now, as it reports itself; null when it is not there or cannot say.</summary>
-    public bool? InputMuted(string uid)
+    public bool? InputMuted(string uid) =>
+        hardware.Devices().FirstOrDefault(d => d.Uid == uid) is { } found ? Silent(found, AudioScope.Input) : null;
+
+    private bool? Silent(AudioDevice device, AudioScope scope)
     {
-        var device = hardware.Devices().FirstOrDefault(d => d.Uid == uid);
-        if (device == null || !device.HasInput) return null;
-        var level = hardware.Level(new AudioKey(uid, AudioScope.Input));
-        return device.InputMute switch { MuteControl.Mute => level.Muted, MuteControl.VolumeOnly => level.Volume is { } v ? v == 0f : null, _ => null };
+        if (!device.Has(scope)) return null;
+        var level = hardware.Level(new AudioKey(device.Uid, scope));
+        return device.MuteControlFor(scope) switch { MuteControl.Mute => level.Muted, MuteControl.VolumeOnly => level.Volume is { } v ? v == 0f : null, _ => null };
     }
 
     public string? DefaultInput => hardware.DefaultUid(AudioScope.Input);
+
+    /// <summary>
+    /// One of the audio.* automation commands. <paramref name="device"/> is a device's id, its name or the part of a name only one device
+    /// has; without it mute, unmute and toggle-mute act on the default device. They act on the microphone unless scope is "output".
+    /// </summary>
+    public (bool Ok, string Message, JsonNode? Value, string? Code) Command(string verb, string? device = null, string? scope = null)
+    {
+        var devices = hardware.Devices();
+        if (verb == "list") return (true, $"{devices.Count} audio {(devices.Count == 1 ? "device" : "devices")}", ListJson(devices), null);
+
+        AudioScope on;
+        if (verb is "output" or "input") on = verb == "output" ? AudioScope.Output : AudioScope.Input;
+        else if (verb is not ("mute" or "unmute" or "toggle-mute")) return (false, $"Audio has no \"{verb}\".", null, "not-found");
+        else if (string.IsNullOrWhiteSpace(scope) || scope.Equals("input", StringComparison.OrdinalIgnoreCase)) on = AudioScope.Input;
+        else if (scope.Equals("output", StringComparison.OrdinalIgnoreCase)) on = AudioScope.Output;
+        else return (false, "scope is input or output.", null, null);
+
+        var wanted = device?.Trim() ?? "";
+        var pool = devices.Where(d => d.Has(on)).ToList();
+        List<AudioDevice> found;
+        if (wanted.Length == 0)
+        {
+            if (verb is "output" or "input") return (false, $"audio.{verb} needs a device.", null, null);
+            var current = hardware.DefaultUid(on);
+            found = pool.Where(d => d.Uid == current).ToList();
+            if (found.Count == 0) return (false, on == AudioScope.Output ? "There is no default output." : "There is no default microphone.", null, "not-found");
+        }
+        else
+        {
+            found = pool.Where(d => d.Uid == wanted || d.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (found.Count == 0) found = pool.Where(d => d.Name.Contains(wanted, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (found.Count == 0) return (false, $"No {(on == AudioScope.Output ? "output" : "microphone")} called \"{wanted}\".", null, "not-found");
+            if (found.Count > 1) return (false, $"More than one device fits \"{wanted}\".", null, "ambiguous");
+        }
+        var uid = found[0].Uid;
+
+        string message;
+        if (verb is "output" or "input") message = ChooseDefault(uid, on);
+        else
+        {
+            bool mute;
+            if (verb == "toggle-mute")
+            {
+                if (Silent(found[0], on) is not { } silent) return (false, $"{found[0].Name} does not say whether it is muted.", null, "internal");
+                mute = !silent;
+            }
+            else mute = verb == "mute";
+            message = SetMuted(mute, uid, on);
+        }
+        return IsFailure(message) ? (false, message, null, "internal") : (true, message, null, null);
+    }
+
+    private JsonObject ListJson(IReadOnlyList<AudioDevice> devices)
+    {
+        var output = hardware.DefaultUid(AudioScope.Output);
+        var input = hardware.DefaultUid(AudioScope.Input);
+        var list = new JsonArray();
+        foreach (var d in devices)
+        {
+            var o = new JsonObject { ["uid"] = d.Uid, ["name"] = d.Name, ["output"] = d.HasOutput, ["input"] = d.HasInput };
+            if (d.HasOutput) { o["defaultOutput"] = d.Uid == output; if (Silent(d, AudioScope.Output) is { } m) o["mutedOutput"] = m; }
+            if (d.HasInput) { o["defaultInput"] = d.Uid == input; if (Silent(d, AudioScope.Input) is { } m) o["mutedInput"] = m; }
+            list.Add(o);
+        }
+        return new JsonObject { ["devices"] = list };
+    }
 
     /// <summary>
     /// Mute or unmute a microphone for as long as a button is held. Nothing is saved: the remembered mute list stands, and applies again

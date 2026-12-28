@@ -34,6 +34,7 @@ The plugin needs Stream Deck 6.5 or newer, and works on Mac (12 or later) and Wi
 | Workspace | runs the Perch workspace named in the button's settings (`workspace.run`) | the workspace name or your label |
 | Scene | turns the scene named in the button's settings on, or off again (`scene.toggle`) | lit while that scene is on |
 | Teleprompter | shows or hides it, plays or pauses, or moves a section (chosen in the button's settings) | never lit |
+| Audio | mutes the microphone or sound, or makes a chosen device the default (`audio.*`); needs Perch 2.34 | lit while muted, or while that device is the default |
 | Run Action | runs any Perch action by id (for example `snapLeft`, `maximise`, `slowPointer`) | your label |
 | Perch Command | sends any automation command, with JSON arguments if it needs them (for example `keep-awake.on` with `{"minutes": 30}`) | your label |
 
@@ -46,6 +47,8 @@ Two choices worth knowing about:
 - **Find my pointer** is one button, not two. The "Find my pointer now" press is a setting on it ("When pressed") because the lit state is the same either way and a second button would only duplicate the list. If you want both on one deck, put two Find my pointer buttons on it with different settings. The ids and the state feature keep the name `spotlight`.
 - **Break Timer** cannot be lit from Perch's state: the state has no break timer feature. The button remembers the break it started (the minutes you set, or ten when empty, which is Perch's own default) and counts down to that time. If you end the break from Perch itself, or Perch's own break length is not ten and you left the minutes empty, the button can disagree with the screen until its countdown runs out; pressing it then sends `break.stop`, which is harmless. Set the minutes on the button to keep them in step.
 - **Workspace** is a list filled from Perch, so keep Perch running while you set the button up.
+
+On a **Stream Deck+**, Teleprompter and Audio also go on a dial: the teleprompter moves by sentences (push to play or pause); audio turns left to mute and right to unmute, or turns through the devices. The dials have not been tried on hardware.
 
 ## Where it looks for Perch
 

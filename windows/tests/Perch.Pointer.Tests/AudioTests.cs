@@ -219,4 +219,27 @@ public class AudioTests
         Assert.True(routed.SetMuted(true, new AudioKey("wave-ep", AudioScope.Input)));
         Assert.Single(wl.Writes);
     }
+
+    [Fact]
+    public void AutomationCommandsFindADeviceAndSayWhenTheyCannot()
+    {
+        var hw = new FakeHardware();
+        hw.DeviceList.Add(new AudioDevice("m1", "USB Mic", false, true, MuteControl.None, MuteControl.Mute));
+        hw.DeviceList.Add(new AudioDevice("m2", "Webcam Mic", false, true, MuteControl.None, MuteControl.Mute));
+        hw.Defaults[AudioScope.Input] = "m1";
+        hw.Levels[new AudioKey("m1", AudioScope.Input)] = new AudioLevel(false, null);
+        var controller = new AudioController(hw, new FakeStash(), new AudioSettings(), _ => { });
+
+        Assert.True(controller.Command("toggle-mute").Ok);
+        Assert.True(controller.InputMuted("m1"));
+        Assert.True(controller.Command("toggle-mute").Ok);
+        Assert.False(controller.InputMuted("m1"));
+        Assert.True(controller.Command("input", "webcam").Ok);
+        Assert.Equal("m2", hw.Defaults[AudioScope.Input]);
+        Assert.Equal("ambiguous", controller.Command("input", "mic").Code);
+        Assert.Equal("not-found", controller.Command("mute", "nothing").Code);
+        Assert.False(controller.Command("output").Ok);
+        Assert.False(controller.Command("mute", scope: "sideways").Ok);
+        Assert.Equal(2, controller.Command("list").Value!["devices"]!.AsArray().Count);
+    }
 }

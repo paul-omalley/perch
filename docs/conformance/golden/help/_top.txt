@@ -58,6 +58,7 @@ Commands:
   health            Battery and key use
   home              The Home page's quick actions
   cover             toggle, edit, curtain
+  audio             list, mute, unmute, toggle-mute, output, input
 
 Global options:
       --json                Machine output: JSON instead of text

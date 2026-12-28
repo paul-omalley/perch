@@ -3164,5 +3164,288 @@
       "windows"
     ],
     "area": "core"
-  }
+  },
+ {
+  "path": [
+   "audio",
+   "list"
+  ],
+  "summary": "List the audio devices",
+  "tier": "safe",
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "area": "core",
+  "description": "Every audio device, which are the defaults and which are muted. Use --json to see them.",
+  "request": {
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "audio.list"
+   },
+   "body": {}
+  },
+  "legacyJson": true,
+  "output": {
+   "kind": "message"
+  },
+  "examples": [
+   {
+    "command": "perch audio list --json",
+    "description": "List the audio devices"
+   }
+  ]
+ },
+ {
+  "path": [
+   "audio",
+   "mute"
+  ],
+  "summary": "Mute a microphone or output",
+  "tier": "guarded",
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "area": "core",
+  "description": "Mutes the default microphone, or the device and scope given.",
+  "positionals": [
+   {
+    "name": "device",
+    "type": "string",
+    "required": false,
+    "variadic": true,
+    "description": "A device's name or id"
+   }
+  ],
+  "options": [
+   {
+    "name": "scope",
+    "type": "enum",
+    "enum": [
+     "input",
+     "output"
+    ],
+    "description": "input (the microphone, the default) or output"
+   }
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "audio.mute"
+   },
+   "body": {
+    "device": "device",
+    "scope": "scope"
+   }
+  },
+  "legacyJson": true,
+  "output": {
+   "kind": "message"
+  },
+  "examples": [
+   {
+    "command": "perch audio mute",
+    "description": "Mute a microphone or output"
+   }
+  ]
+ },
+ {
+  "path": [
+   "audio",
+   "unmute"
+  ],
+  "summary": "Unmute a microphone or output",
+  "tier": "guarded",
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "area": "core",
+  "description": "Unmutes the default microphone, or the device and scope given.",
+  "positionals": [
+   {
+    "name": "device",
+    "type": "string",
+    "required": false,
+    "variadic": true,
+    "description": "A device's name or id"
+   }
+  ],
+  "options": [
+   {
+    "name": "scope",
+    "type": "enum",
+    "enum": [
+     "input",
+     "output"
+    ],
+    "description": "input (the microphone, the default) or output"
+   }
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "audio.unmute"
+   },
+   "body": {
+    "device": "device",
+    "scope": "scope"
+   }
+  },
+  "legacyJson": true,
+  "output": {
+   "kind": "message"
+  },
+  "examples": [
+   {
+    "command": "perch audio unmute",
+    "description": "Unmute a microphone or output"
+   }
+  ]
+ },
+ {
+  "path": [
+   "audio",
+   "toggle-mute"
+  ],
+  "summary": "Mute or unmute",
+  "tier": "guarded",
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "area": "core",
+  "description": "Toggles the mute of the default microphone, or of the device and scope given.",
+  "positionals": [
+   {
+    "name": "device",
+    "type": "string",
+    "required": false,
+    "variadic": true,
+    "description": "A device's name or id"
+   }
+  ],
+  "options": [
+   {
+    "name": "scope",
+    "type": "enum",
+    "enum": [
+     "input",
+     "output"
+    ],
+    "description": "input (the microphone, the default) or output"
+   }
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "audio.toggle-mute"
+   },
+   "body": {
+    "device": "device",
+    "scope": "scope"
+   }
+  },
+  "legacyJson": true,
+  "output": {
+   "kind": "message"
+  },
+  "examples": [
+   {
+    "command": "perch audio toggle-mute --scope output",
+    "description": "Mute or unmute"
+   }
+  ]
+ },
+ {
+  "path": [
+   "audio",
+   "output"
+  ],
+  "summary": "Choose the output",
+  "tier": "guarded",
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "area": "core",
+  "description": "Makes a device the default output.",
+  "positionals": [
+   {
+    "name": "device",
+    "type": "string",
+    "required": true,
+    "variadic": true,
+    "description": "A device's name or id"
+   }
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "audio.output"
+   },
+   "body": {
+    "device": "device"
+   }
+  },
+  "legacyJson": true,
+  "output": {
+   "kind": "message"
+  },
+  "examples": [
+   {
+    "command": "perch audio output \"Headphones\"",
+    "description": "Choose the output"
+   }
+  ]
+ },
+ {
+  "path": [
+   "audio",
+   "input"
+  ],
+  "summary": "Choose the microphone",
+  "tier": "guarded",
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "area": "core",
+  "description": "Makes a device the default microphone.",
+  "positionals": [
+   {
+    "name": "device",
+    "type": "string",
+    "required": true,
+    "variadic": true,
+    "description": "A device's name or id"
+   }
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "audio.input"
+   },
+   "body": {
+    "device": "device"
+   }
+  },
+  "legacyJson": true,
+  "output": {
+   "kind": "message"
+  },
+  "examples": [
+   {
+    "command": "perch audio input \"USB Mic\"",
+    "description": "Choose the microphone"
+   }
+  ]
+ }
 ]

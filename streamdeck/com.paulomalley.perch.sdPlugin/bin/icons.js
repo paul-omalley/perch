@@ -83,6 +83,10 @@ const GLYPHS = {
   teleprompter: ({ fg, hi }) => `
     <rect x="6" y="4" width="32" height="36" rx="4" fill="none" stroke="${fg}" stroke-width="3"/>
     <path d="M13 13h18M13 21h18M13 29h11" stroke="${hi}" stroke-width="3" stroke-linecap="round"/>`,
+  audio: ({ fg, hi, on }) => `
+    <rect x="16" y="4" width="12" height="22" rx="6" ${on ? `fill="${fg}"` : `fill="none" stroke="${fg}" stroke-width="3"`}/>
+    <path d="M10 20a12 12 0 0 0 24 0M22 32v8M15 40h14" fill="none" stroke="${fg}" stroke-width="3" stroke-linecap="round"/>
+    ${on ? `<path d="M7 38L37 6" stroke="${hi}" stroke-width="3.4" stroke-linecap="round"/>` : ""}`,
   runAction: ({ fg, hi }) => `<path d="M25 3L10 25h11l-3 16L34 18H23z" fill="${hi}" stroke="${fg}" stroke-width="2" stroke-linejoin="round"/>`,
   command: ({ fg, hi }) => `
     <rect x="3" y="7" width="38" height="30" rx="5" fill="none" stroke="${fg}" stroke-width="3"/>

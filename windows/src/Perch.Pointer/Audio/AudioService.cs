@@ -80,6 +80,7 @@ public sealed class AudioService : IDisposable
         return text;
     }
 
+    public (bool Ok, string Message, System.Text.Json.Nodes.JsonNode? Value, string? Code) Command(string verb, string? device, string? scope) => controller.Command(verb, device, scope);
     public string? DefaultMic() => controller.DefaultInput;
     public bool? MicMuted(string uid) => controller.InputMuted(uid);
     public void EndHold() => controller.EndHold();

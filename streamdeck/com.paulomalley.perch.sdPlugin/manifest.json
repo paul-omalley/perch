@@ -1,8 +1,8 @@
 {
   "Name": "Perch",
   "Author": "Paul O'Malley",
-  "Description": "Control Perch from your Stream Deck: Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, the cursor tools, Find my pointer, Always On Top, Zoom, Draw, Mouse Jump, the break timer, workspaces, scenes, the teleprompter, scrolling and any Perch action.",
-  "Version": "1.2.0.0",
+  "Description": "Control Perch from your Stream Deck: Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, the cursor tools, Find my pointer, Always On Top, Zoom, Draw, Mouse Jump, the break timer, workspaces, scenes, the teleprompter, audio, scrolling and any Perch action.",
+  "Version": "1.3.0.0",
   "UUID": "com.paulomalley.perch",
   "Icon": "imgs/plugin",
   "Category": "Perch",
@@ -588,10 +588,18 @@
       "Name": "Teleprompter",
       "UUID": "com.paulomalley.perch.teleprompter",
       "Icon": "imgs/teleprompter-list",
-      "Tooltip": "Show the teleprompter, play or pause it, or move by a section.",
+      "Tooltip": "Show the teleprompter, play or pause it, or move by a section. On a dial: turn to move by sentences, push to play or pause.",
       "Controllers": [
-        "Keypad"
+        "Keypad",
+        "Encoder"
       ],
+      "Encoder": {
+        "layout": "$A1",
+        "TriggerDescription": {
+          "Rotate": "Move by sentences",
+          "Push": "Play or pause"
+        }
+      },
       "UserTitleEnabled": false,
       "SupportedInMultiActions": true,
       "DisableAutomaticStates": true,
@@ -599,6 +607,43 @@
       "States": [
         {
           "Image": "imgs/teleprompter",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Audio",
+      "UUID": "com.paulomalley.perch.audio",
+      "Icon": "imgs/audio-list",
+      "Tooltip": "Mute the microphone or sound, or make a device the default. On a dial: turn left to mute and right to unmute, or turn through the devices.",
+      "Controllers": [
+        "Keypad",
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "$A1",
+        "TriggerDescription": {
+          "Rotate": "Mute or change device",
+          "Push": "Press the button"
+        }
+      },
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
+      "PropertyInspectorPath": "ui/audio.html",
+      "States": [
+        {
+          "Image": "imgs/audio-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/audio-on",
           "ShowTitle": true,
           "TitleAlignment": "bottom",
           "FontSize": 11,

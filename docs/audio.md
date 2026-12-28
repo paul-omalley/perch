@@ -105,3 +105,7 @@ Nothing below has been run. Test with a spare output you do not mind silencing, 
 ### Not yet tried by hand
 
 Nothing here has touched a real microphone: the rules are unit tested and Windows builds. Nothing on the Mac has been compiled.
+
+## From the command line and the API
+
+`audio.list`, `audio.mute`, `audio.unmute`, `audio.toggle-mute` (scope `input`, the default, or `output`; an optional device), `audio.output` and `audio.input` (a device). A device is its id, its name or a part of a name only one device has. List is safe; the others are guarded. Muting goes through the same remembered mute list as the tray menu.

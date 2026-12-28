@@ -36,6 +36,18 @@ struct AudioControllerTests {
         }
     }
 
+    @Test func automationCommandsFindADeviceAndSayWhenTheyCannot() {
+        let rig = Rig([Self.airPods, Self.mic], levels: [Self.inp("mic"): Self.on], defaults: [.input: "mic"], settings: AudioSettings())
+        #expect((try? rig.controller.command("toggle-mute").get()) != nil)
+        #expect(rig.controller.inputMuted(uid: "mic") == true)
+        #expect((try? rig.controller.command("input", device: "airpods").get()) != nil)
+        #expect(rig.hw.defaultUID(.input) == "hp")
+        #expect((try? rig.controller.command("mute", device: "nothing").get()) == nil)
+        #expect((try? rig.controller.command("output").get()) == nil)
+        #expect((try? rig.controller.command("mute", scope: "sideways").get()) == nil)
+        #expect((try? rig.controller.command("list").get().value) != nil)
+    }
+
     @Test func unplugHeadphonesSpeakersStayMuted() {
         let rig = Rig([Self.airPods, Self.speakers], levels: [Self.out("hp"): Self.on, Self.out("spk"): Self.off],
                       defaults: [.output: "hp"], settings: AudioSettings(mutedOutputs: ["spk"]))

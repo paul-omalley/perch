@@ -76,6 +76,9 @@ final class AutomationExecutor {
         case "teleprompter": return teleprompter(verb, inv)
         case "scene": return runScene(verb, inv)
         case "talk-timer": return runTalkTimer(verb, inv)
+        case "audio":
+            guard let audio = AudioRuntime.controller else { return .failure(AutomationError("Audio is not available.", kind: .unsupported)) }
+            return audio.command(verb, device: inv.string("device"), scope: inv.string("scope"))
         case "desk-kvm": return runDeskKvm(verb, inv)
         case "workspace" where verb == "run": return runWorkspace(inv)
         case "perch": return pause(verb)

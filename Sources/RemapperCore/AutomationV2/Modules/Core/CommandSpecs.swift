@@ -28,6 +28,10 @@ extension Automation {
         case "teleprompter.load":
             return [CommandArg("file", .string, summary: "The full path of a file to read (one of file or text)"), CommandArg("text", .string, summary: "The script's text (at most 1 MB)"),
                     CommandArg("title", .string, summary: "A title for the new script (the first heading or words are used without it)")]
+        case "audio.mute", "audio.unmute", "audio.toggle-mute":
+            return [CommandArg("scope", .string, allowed: ["input", "output"], summary: "input (the microphone, the default) or output"),
+                    CommandArg("device", .string, summary: "A device name or id (the default device without it)")]
+        case "audio.output", "audio.input": return [CommandArg("device", .string, required: true, summary: "A device name or id")]
         case "scene.on", "scene.toggle":
             return [CommandArg("id", .string, summary: "A scene id"), CommandArg("name", .string, summary: "A scene name")]
         case "talk-timer.start":

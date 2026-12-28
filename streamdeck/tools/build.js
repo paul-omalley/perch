@@ -35,7 +35,10 @@ const ACTIONS = [
   { kind: "breakTimer", glyph: "breakTimer", toggle: true, tip: "Start a full-screen break timer on the pointer's display. Press again to end it. Lit with the time left while it runs.", pi: "breaktimer" },
   { kind: "workspace", glyph: "workspace", toggle: false, tip: "Open a Perch workspace: its apps, with their windows put in place.", pi: "workspace" },
   { kind: "scene", glyph: "scene", toggle: true, tip: "Turn a Perch scene on, or off again. Lit while it is on.", pi: "scene" },
-  { kind: "teleprompter", glyph: "teleprompter", toggle: false, tip: "Show the teleprompter, play or pause it, or move by a section.", pi: "teleprompter" },
+  { kind: "teleprompter", glyph: "teleprompter", toggle: false, tip: "Show the teleprompter, play or pause it, or move by a section. On a dial: turn to move by sentences, push to play or pause.", pi: "teleprompter",
+    dial: { Rotate: "Move by sentences", Push: "Play or pause" } },
+  { kind: "audio", glyph: "audio", toggle: true, tip: "Mute the microphone or sound, or make a device the default. On a dial: turn left to mute and right to unmute, or turn through the devices.", pi: "audio",
+    dial: { Rotate: "Mute or change device", Push: "Press the button" } },
   { kind: "runAction", glyph: "runAction", toggle: false, tip: "Run any Perch button action by its id (for example snapLeft).", pi: "runaction" },
   { kind: "command", glyph: "command", toggle: false, tip: "Send any Perch automation command, with JSON arguments if it needs them.", pi: "command" },
 ];
@@ -51,8 +54,8 @@ const state = (image) => ({ Image: image, ShowTitle: true, TitleAlignment: "bott
 const manifest = {
   Name: "Perch",
   Author: "Paul O'Malley",
-  Description: "Control Perch from your Stream Deck: Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, the cursor tools, Find my pointer, Always On Top, Zoom, Draw, Mouse Jump, the break timer, workspaces, scenes, the teleprompter, scrolling and any Perch action.",
-  Version: "1.2.0.0",
+  Description: "Control Perch from your Stream Deck: Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, the cursor tools, Find my pointer, Always On Top, Zoom, Draw, Mouse Jump, the break timer, workspaces, scenes, the teleprompter, audio, scrolling and any Perch action.",
+  Version: "1.3.0.0",
   UUID: "com.paulomalley.perch",
   Icon: "imgs/plugin",
   Category: "Perch",
@@ -69,7 +72,8 @@ const manifest = {
       UUID: kind.id,
       Icon: `imgs/${file}-list`,
       Tooltip: a.tip,
-      Controllers: ["Keypad"],
+      Controllers: a.dial ? ["Keypad", "Encoder"] : ["Keypad"],
+      ...(a.dial ? { Encoder: { layout: "$A1", TriggerDescription: a.dial } } : {}),
       UserTitleEnabled: false,
       SupportedInMultiActions: true,
       DisableAutomaticStates: true,
@@ -105,6 +109,10 @@ const PANELS = {
   teleprompter: { heading: "Teleprompter", fields: [
     { key: "press", label: "When pressed", type: "select", options: [["show", "Show or hide it"], ["play", "Play or pause"], ["next", "Next section"], ["back", "Previous section"]] },
   ], note: "Play and the section buttons act on the script that is open." },
+  audio: { heading: "Audio", fields: [
+    { key: "mode", label: "Button does", type: "select", options: [["micMute", "Mute the microphone"], ["outputMute", "Mute the sound"], ["output", "Choose the output"], ["input", "Choose the microphone"]] },
+    { key: "device", label: "Device", type: "devices", showWhen: ["mode", "output", "input"] },
+  ], note: "The devices come from Perch, so keep it running. A mute button acts on whichever device is the default." },
   runaction: { heading: "Run Action", fields: [
     { key: "id", label: "Action id", type: "text", placeholder: "snapLeft" },
     { key: "title", label: "Label", type: "text", placeholder: "Snap left" },
@@ -132,7 +140,7 @@ h1 { font-size: 13px; margin: 0 0 10px; color: #fff; }
 .note { color: #8a8a8a; margin-top: 12px; line-height: 1.4; }
 `);
 write("ui/pi.js", `// The settings panel for a button: draws the fields in window.PI_FIELDS and saves them as the button's settings.
-let socket, uuid, settings = {}, workspaces = [];
+let socket, uuid, settings = {}, workspaces = [], devices = [];
 
 function connectElgatoStreamDeckSocket(port, propertyInspectorUUID, registerEvent, info, actionInfo) {
   uuid = propertyInspectorUUID;
@@ -142,11 +150,14 @@ function connectElgatoStreamDeckSocket(port, propertyInspectorUUID, registerEven
     socket.send(JSON.stringify({ event: registerEvent, uuid }));
     const action = JSON.parse(actionInfo).action;
     if (window.PI_FIELDS.some((f) => f.type === "workspaces")) socket.send(JSON.stringify({ event: "sendToPlugin", context: uuid, action, payload: { event: "getWorkspaces" } }));
+    if (window.PI_FIELDS.some((f) => f.type === "devices")) socket.send(JSON.stringify({ event: "sendToPlugin", context: uuid, action, payload: { event: "getDevices" } }));
   };
   socket.onmessage = (message) => {
     const data = JSON.parse(message.data);
-    if (data.event !== "sendToPropertyInspector" || data.payload.event !== "workspaces") return;
-    workspaces = data.payload.workspaces;
+    if (data.event !== "sendToPropertyInspector") return;
+    if (data.payload.event === "workspaces") workspaces = data.payload.workspaces;
+    else if (data.payload.event === "devices") devices = data.payload.devices;
+    else return;
     draw();
   };
   draw();
@@ -172,11 +183,20 @@ function draw() {
       // What is saved stays choosable even when Perch is not running or no longer lists it.
       if (settings[f.key] && !names.includes(settings[f.key])) names.unshift(settings[f.key]);
       for (const name of ["", ...names]) { const o = document.createElement("option"); o.value = name; o.textContent = name || "Choose a workspace"; input.appendChild(o); }
+    } else if (f.type === "devices") {
+      input = document.createElement("select");
+      const side = settings.mode === "input" ? "input" : "output";
+      // Saved by id, so that two devices of one name can be told apart; the name is kept for when Perch is not there to say.
+      const list = devices.filter((d) => d[side]).map((d) => [d.uid, d.name]);
+      if (settings[f.key] && !list.some(([uid]) => uid === settings[f.key])) list.unshift([settings[f.key], settings.deviceName || settings[f.key]]);
+      for (const [value, text] of [["", "Choose a device"], ...list]) { const o = document.createElement("option"); o.value = value; o.textContent = text; input.appendChild(o); }
     } else if (f.type === "textarea") { input = document.createElement("textarea"); }
     else { input = document.createElement("input"); input.type = f.type; }
     if (f.placeholder) input.placeholder = f.placeholder;
     input.value = settings[f.key] !== undefined ? settings[f.key] : (f.type === "select" ? f.options[0][0] : "");
-    input.addEventListener("input", () => { settings[f.key] = f.type === "number" ? (input.value === "" ? "" : Number(input.value)) : input.value; refresh(); save(); });
+    input.addEventListener("input", () => { settings[f.key] = f.type === "number" ? (input.value === "" ? "" : Number(input.value)) : input.value; if (f.type === "devices") settings.deviceName = input.value === "" ? "" : input.selectedOptions[0].textContent;
+      if (f.key === "mode") { delete settings.device; delete settings.deviceName; draw(); } else refresh();
+      save(); });
     row.appendChild(input);
     host.appendChild(row);
   }
@@ -187,9 +207,9 @@ function refresh() {
   for (const f of window.PI_FIELDS) {
     const row = document.querySelector('[data-key="' + f.key + '"]');
     if (!f.showWhen) continue;
-    const [key, value] = f.showWhen;
+    const [key, ...values] = f.showWhen;
     const current = settings[key] !== undefined ? settings[key] : (window.PI_FIELDS.find((x) => x.key === key).options || [[""]])[0][0];
-    row.classList.toggle("hidden", current !== value);
+    row.classList.toggle("hidden", !values.includes(current));
   }
 }
 `);
