@@ -66,6 +66,15 @@ public class McpServerTests
         Assert.Equal(new[] { "perch-api-delete" }, Server(new[] { "perch-api-delete", "desk-kvm.*" }).UnknownDenials);
 
     [Fact]
+    public async Task ReadingTheMonitorsGivesTheirReadings()
+    {
+        var server = new McpServer((_, _, _, _) => Task.FromResult(new McpReply(true, JsonNode.Parse("{\"message\":\"1 monitor\",\"state\":{\"paused\":false,\"deskKvm\":{\"monitors\":[{\"brightness\":100}]}}}"))),
+            CliTable.Default(), "9.9.9");
+        var reply = await Call(server, "desk-kvm_read");
+        Assert.Equal("{\"message\":\"1 monitor\",\"deskKvm\":{\"monitors\":[{\"brightness\":100}]}}", reply["result"]!["content"]![0]!["text"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task OnlyTheConfirmArgumentConfirms()
     {
         var server = Server();

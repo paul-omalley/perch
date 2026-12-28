@@ -174,7 +174,12 @@ public sealed class McpServer
         {
             var reply = await call("POST", "/v2/command", new JsonObject { ["command"] = tool.Command, ["args"] = args.DeepClone() }.ToJsonString(), ct).ConfigureAwait(false);
             // The whole state comes back with every command; perch_state gives it when it is wanted.
-            if (reply.Ok && reply.Body is JsonObject data) data.Remove("state");
+            // What desk-kvm.read read is only in that state, so its monitors are kept.
+            if (reply.Ok && reply.Body is JsonObject data)
+            {
+                if (tool.Command == "desk-kvm.read" && (data["state"] as JsonObject)?["deskKvm"] is { } monitors) data["deskKvm"] = monitors.DeepClone();
+                data.Remove("state");
+            }
             return Say(reply);
         }
         if (tool.Name == "perch_state") return Say(await call("GET", "/v2/state", null, ct).ConfigureAwait(false));
