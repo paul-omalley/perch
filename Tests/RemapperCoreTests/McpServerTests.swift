@@ -26,6 +26,16 @@ import Testing
         #expect(s.handle(#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#) == nil)
     }
 
+    @Test func readingTheMonitorsGivesTheirReadings() {
+        let s = McpServer(version: "9.9.9") { _, _, _ in
+            McpReply(ok: true, body: .object(["message": .string("1 monitor"), "state": .object(["paused": .bool(false), "deskKvm": .object(["monitors": .array([])])])]))
+        }
+        let content = call(s, "desk-kvm_read")?.asObject?["result"]?.asObject?["content"]
+        guard case .array(let items)? = content, let text = items.first?.asObject?["text"]?.asString else { Issue.record("no text"); return }
+        let data = JSONValue.parse(text)?.asObject
+        #expect(data?["deskKvm"] != nil && data?["state"] == nil)
+    }
+
     @Test func deniedToolsCannotBeCalled() {
         let calls = Calls(), s = server(calls, deny: ["audio.*"])
         #expect(!s.tools.contains { $0.name == "audio_mute" })

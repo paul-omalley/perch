@@ -131,7 +131,12 @@ public struct McpServer {
         if let command = tool.command {
             var reply = call("POST", "/v2/command", .object(["command": .string(command), "args": .object(args)]))
             // The whole state comes back with every command; perch_state gives it when it is wanted.
-            if reply.ok, var data = reply.body?.asObject { data["state"] = nil; reply.body = .object(data) }
+            // What desk-kvm.read read is only in that state, so its monitors are kept.
+            if reply.ok, var data = reply.body?.asObject {
+                if command == "desk-kvm.read", let monitors = data["state"]?.asObject?["deskKvm"] { data["deskKvm"] = monitors }
+                data["state"] = nil
+                reply.body = .object(data)
+            }
             return say(reply)
         }
         if tool.name == "perch_state" { return say(call("GET", "/v2/state", nil)) }
