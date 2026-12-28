@@ -5,7 +5,7 @@ What it is
 ----------
 The Windows side of Perch. A tray app (zip bag or bird near the clock, with an optional coffee beans Keep Awake mark) with a Material 3 Expressive window and a WPF popup tray panel that works
 like the Mac app: Home with a calm layout, quick switches (Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, Cursor Ring), a small Pause control and
-three cards (Presenting, Shared settings, Your devices), each opening a page of tiles or device cards, then a device's own pages. A page opened from a
+six cards (Your devices, Mouse & keyboard, Presenting, Desktop & windows, Sound & displays, Perch), each opening a page of tiles or device cards, then a device's own pages. A page opened from a
 hub has a back button that says which hub it came from.
 
 What is in this build

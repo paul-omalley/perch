@@ -120,7 +120,7 @@ enum HomeAccessibilityCheck {
 
         // One Tab stop each: walk the whole loop twice over and count the stops that are tiles and chips.
         let tileNames: Set<String> = ["Focus Dim", "Hide Desktop", "Auto Hide", "Zoom", "Draw", "Break Timer", "Mouse Jump", "Conference talk", "Coding"]
-        let chipNames: Set<String> = ["Pointer", "Wheel", "Macros", "Automation", "Backup"]
+        let chipNames: Set<String> = ["Pointer", "Wheel", "Pointer tools", "Keyboard", "Macros"]
         var stops: [String] = []
         for _ in 0..<70 { tab(window); settle(host, 1, 0.05); stops.append(focused(host)) }
         check(stops.filter { tileNames.contains($0) }.count <= 2 && Set(stops.filter { tileNames.contains($0) }).count <= 1,
@@ -134,7 +134,7 @@ enum HomeAccessibilityCheck {
 
         // Into the grid; its stop is the first tile (Keep Awake). Right goes one along, Down a row.
         let page = width - ShellLayout.navigationWidth(for: ShellLayout.mode(forWidth: width), textScale: 1)
-        let columns = HomeTileMetrics.columns(forWidth: min(1000, page - 2 * (page < 560 ? 16 : 24)))
+        let columns = HomeTileMetrics.columns(forWidth: min(ShellLayout.contentMaxWidth(for: .hub), page - 2 * (page < 560 ? 16 : 24)))
         let tiles = HomeCatalog.tiles(fixture.store.config.home, workspaces: fixture.store.config.workspaces).map(\.title)
         // The stop after Edit is the grid (a chip on the Presenting card is also called Keep Awake, so find the grid by its place in the order).
         let onEdit = tab(until: { $0 == "Edit quick actions" }, window, host)

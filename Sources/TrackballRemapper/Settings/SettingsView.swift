@@ -83,7 +83,7 @@ extension DevicePage {
 /// The presenting tools that have a page of their own.
 enum PresentingPage {
     case keepAwake, desktop, mirror, pointerTools, alwaysOnTop, scenes, workspaces, zoomDraw, teleprompter, talkTimer, deskKvm, audio
-    /// The Keyboard page (the Hyper key), opened from Shared settings. It rides on the same navigation as the presenting pages.
+    /// The Keyboard page (the Hyper key), opened from Mouse & keyboard. It rides on the same navigation as the presenting pages.
     case keyboard
     var title: String {
         switch self {
@@ -186,7 +186,7 @@ final class SettingsNavigation: ObservableObject {
     @Published var showingKeystrokes = SettingsNavigation.initialKeystrokes
     /// Automation (the control server, links and the perch tool), opened from Home.
     @Published var showingAutomation = SettingsNavigation.initialAutomation
-    /// The key tester (any keyboard, through macOS) and the typing test, opened from Shared settings.
+    /// The key tester (any keyboard, through macOS) and the typing test, opened from Mouse & keyboard.
     @Published var showingKeyTester = SettingsNavigation.initialKeyTester
     @Published var showingTypingTest = SettingsNavigation.initialTypingTest
     /// The hidden components gallery (see `NavScreen.gallery`).

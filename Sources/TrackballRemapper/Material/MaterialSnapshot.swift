@@ -336,7 +336,14 @@ enum MaterialSnapshot {
                 let sheet = PresentingPagesDemo.sheetView(scene, store: store)
                 return (sheet.view, nav, store)
             }
-            if let page = scene.page { nav.openHub(page == .keyboard ? .input : .presenting); nav.openPresenting(page) } else { nav.openHub(.input); nav.openKeystrokes() }
+            if let page = scene.page { let hub: HomeHub
+                switch page {
+                case .keyboard, .pointerTools: hub = .input
+                case .keepAwake, .desktop, .alwaysOnTop, .workspaces: hub = .desktop
+                case .audio, .deskKvm: hub = .media
+                default: hub = .presenting
+                }
+                nav.openHub(hub); nav.openPresenting(page) } else { nav.openHub(.presenting); nav.openKeystrokes() }
             return (AnyView(SettingsShell(store: store, nav: nav, actions: actions, initialWidth: width)), nav, store)
         }
         switch screen {

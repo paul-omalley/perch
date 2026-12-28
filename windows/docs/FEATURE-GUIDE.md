@@ -82,7 +82,7 @@ What every page and feature gets from the platform, and must use rather than rei
   `SetResourceReference` (a brush looked up once would not follow light and dark). Nothing is drawn below 12 (`Ui.Text` raises a smaller size to 12). Large titles use
   `PerchText.Line(style, ...)`, which sets the tracking (`TrackedText`); everything else is a plain `TextBlock`. In a Windows high contrast theme the tokens map onto the system colours.
 * **One header.** `Ui.PageHeader(title, subtitle)` is the page's only title (no spaced wordmark). The way back is the shell's and is named for where it goes; do not add a
-  "Home" button to a page. `Alt+Left`, Backspace (outside a text box) and the mouse's back button go back; `Ctrl+K` is Search; `Alt+Home` is Home; `Ctrl+1`, `Ctrl+2` and `Ctrl+3` open Presenting, Shared settings and Your devices.
+  "Home" button to a page. `Alt+Left`, Backspace (outside a text box) and the mouse's back button go back; `Ctrl+K` is Search; `Alt+Home` is Home; `Ctrl+1` to `Ctrl+6` open the six hubs in Home's order.
 * **Narrow windows.** The window is as narrow as 640. `Ui.Row` and `PageRows.Slider` put their control under the label when the row is under 520 wide (`Ui.StackWhenNarrow` for a row of your own);
   `Ui.ScrollPage` pads 24, or 16 when narrow, and centres a column (`Ui.FormColumn` 760, `Ui.HubColumn` 1020, `Ui.WideColumn` 1280). Never give a row a fixed width that is
   wider than a narrow page; draw a picture that must be big in a `Viewbox`.

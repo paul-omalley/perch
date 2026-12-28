@@ -203,7 +203,7 @@ internal sealed partial class MainWindow
         if (alt && !ctrl && key == Key.Left) { GoBack(); e.Handled = true; return; }
         if (alt && !ctrl && key == Key.Home) { Navigate("home"); e.Handled = true; return; }
         if (key == Key.Back && Keyboard.Modifiers == ModifierKeys.None && !EditingText()) { GoBack(); e.Handled = true; return; }
-        if (ctrl && !alt && key is Key.D1 or Key.D2 or Key.D3)
+        if (ctrl && !alt && key is >= Key.D1 and <= Key.D6)
         {
             Navigate(HubPage.Groups[key - Key.D1].Id);
             e.Handled = true;

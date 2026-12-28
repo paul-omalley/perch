@@ -28,7 +28,7 @@ struct HomeLanding: View {
             }
             .padding(.horizontal, side)
             .padding(.top, 28).padding(.bottom, 28)
-            .frame(maxWidth: 1000 + side * 2)
+            .frame(maxWidth: ShellLayout.contentMaxWidth(for: .hub) + side * 2)
             .frame(maxWidth: .infinity)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }

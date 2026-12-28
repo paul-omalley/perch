@@ -14,7 +14,7 @@ struct MatrixTesterPage: View {
             BoardMatrixTester(board: board, kind: kind)
         } else {
             KeyboardStatusPage(title: "Not connected by cable",
-                               message: "The keyboard isn't connected over USB. Plug it in by cable (Bluetooth and the 2.4 GHz receiver don't carry its switch matrix) and its switches can be tested here. To test any keyboard, including this Mac's own, use Key Tester under Shared settings.")
+                               message: "The keyboard isn't connected over USB. Plug it in by cable (Bluetooth and the 2.4 GHz receiver don't carry its switch matrix) and its switches can be tested here. To test any keyboard, including this Mac's own, use Key Tester under Mouse & keyboard.")
         }
     }
 }
