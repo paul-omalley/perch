@@ -1,0 +1,31 @@
+perch mcp: Serve Perch's tools to an assistant (MCP)
+
+Usage:
+  perch mcp [options]
+
+Runs a Model Context Protocol server on standard input and output, so an
+assistant on this computer can use Perch. Add it to the assistant as the command
+perch with the argument mcp. It has a tool for every command and tools for the
+rest of the API; Perch's tiers still apply, and the assistant decides what needs
+your approval. --deny takes tool names or command ids, separated by commas, and
+a trailing * matches the rest.
+
+Options:
+      --deny <text>  Tools to leave out, for example perch_api_delete,desk-kvm.*
+      --read-only    Only tools that read
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch mcp
+      Serve every tool
+  perch mcp --deny perch_api_delete
+      Without deleting
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

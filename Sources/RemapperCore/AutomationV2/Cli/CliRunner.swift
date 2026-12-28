@@ -61,12 +61,47 @@ public final class CliRunner {
         case "version": return versionCommand(inv.globals)
         case "schema": out(table.schemaJSON().prettyText); return 0
         case "completion": return completionCommand(inv)
+        case "mcp": return mcpCommand(inv)
         case "ping": return pingCommand(inv)
         case "doctor": return doctorCommand(inv)
         case "events": return eventsCommand(inv)
         case "job wait": return jobWaitCommand(inv)
         default: return execute(inv)
         }
+    }
+
+    /// Serve MCP until the input ends. Perch is looked for on each call, so the server can start before Perch does.
+    func mcpCommand(_ inv: CliInvocation) -> Int32 {
+        let deny = (inv.options["deny"]?.asString ?? "").split(separator: ",").map(String.init)
+        let server = McpServer(table: table, version: env.toolVersion, deny: deny, readOnly: inv.options["read-only"]?.asBool == true) { method, path, body in
+            self.mcpCall(method, path, body)
+        }
+        if globals.dryRun { err("perch: mcp has no --dry-run; use --read-only."); return 2 }
+        if !server.unknownDenials.isEmpty { err("perch: --deny names no tool or command: \(server.unknownDenials.joined(separator: ", ")) (separate entries with commas)."); return 2 }
+        while let line = env.readLine() {
+            if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }
+            if let reply = server.handle(line) { stdout(String(decoding: reply.serialized(), as: UTF8.self) + "\n") }
+        }
+        return 0
+    }
+
+    private func mcpCall(_ method: String, _ path: String, _ body: JSONValue?) -> McpReply {
+        func no(_ code: String, _ message: String) -> McpReply { McpReply(ok: false, body: .object(["code": .string(code), "message": .string(message)])) }
+        var result = discover()
+        if case .found = result {} else if globals.launch {
+            env.launchPerch()
+            for _ in 0..<40 { result = discover(); if case .found = result { break }; env.sleep(0.25) }
+        }
+        guard case .found(let d) = result else { return no("not-running", "Perch is not running, or automation is switched off in its Settings.") }
+        var headers = ["Authorization": "Bearer \(d.token)", "X-Perch-Client": "cli"]
+        if body != nil { headers["Content-Type"] = "application/json; charset=utf-8" }
+        let reply: CliReply
+        do { reply = try env.send(CliCall(method: method, path: path, headers: headers, body: body?.serialized(), timeout: timeoutValue(default: 120)), to: d) }
+        catch CliTransportError.timedOut { return no("timeout", "Perch did not answer in time; the change may still be happening.") }
+        catch { return no("not-running", "Perch did not answer.") }
+        guard let envelope = reply.json?.asObject else { return no("internal", "Perch sent a reply this tool cannot read (status \(reply.status)).") }
+        let ok = envelope["ok"]?.asBool == true
+        return McpReply(ok: ok, body: envelope[ok ? "data" : "error"])
     }
 
     func helpCommand(_ inv: CliInvocation) -> Int32 {
