@@ -68,7 +68,7 @@ final class DeskKvmService: ObservableObject {
             isRefreshing = true
             repeat {
                 stale = false
-                monitors = await bridge.readMonitors()
+                monitors = Self.withHDR(await bridge.readMonitors())
             } while stale      // the displays changed again while reading
             hasRead = true
             isRefreshing = false
@@ -76,6 +76,17 @@ final class DeskKvmService: ObservableObject {
         }
         refreshTask = task
         await task.value
+    }
+
+    /// The DDC service has no display id, so HDR is matched by name; left unknown when screens of one name disagree.
+    /// An external display offers headroom above standard range only while HDR is on.
+    private static func withHDR(_ monitors: [DeskKvmMonitorSnapshot]) -> [DeskKvmMonitorSnapshot] {
+        monitors.map { monitor in
+            let states = Set(NSScreen.screens.filter { $0.localizedName.replacingOccurrences(of: #" \(\d+\)$"#, with: "", options: .regularExpression) == monitor.name }.map { $0.maximumPotentialExtendedDynamicRangeColorComponentValue > 1 })
+            var copy = monitor
+            copy.hdr = states.count == 1 ? states.first : nil
+            return copy
+        }
     }
 
     /// Writes are awaited, so the list may have been re-read meanwhile: change only that monitor, in the list as it is now.
@@ -91,18 +102,20 @@ final class DeskKvmService: ObservableObject {
             return .failure(AutomationError("No matching DDC/CI monitor found.", kind: .notFound))
         }
         var applied = 0
+        var ignored: [String] = []
         for target in targets {
-            if await bridge.setBrightness(displayID: target.id, percent: clamped) {
-                applied += 1
-                update(target.id) { old in
-                    DeskKvmMonitorSnapshot(id: old.id, name: old.name, isPrimary: old.isPrimary, ddcSupported: old.ddcSupported,
-                                           brightness: clamped, contrast: old.contrast, inputCode: old.inputCode, inputName: old.inputName)
-                }
+            let result = await bridge.setPercentChecked(displayID: target.id, vcp: DdcVcp.brightness, percent: clamped)
+            guard result.sent else { continue }
+            if result.took { applied += 1 } else { ignored.append(target.ignoredMessage("brightness")) }
+            let now = result.actual
+            update(target.id) { old in
+                DeskKvmMonitorSnapshot(id: old.id, name: old.name, isPrimary: old.isPrimary, ddcSupported: old.ddcSupported,
+                                       brightness: now, contrast: old.contrast, inputCode: old.inputCode, inputName: old.inputName, hdr: old.hdr)
             }
         }
         return applied > 0
-            ? .success("Brightness set to \(clamped)% on \(applied) \(applied == 1 ? "monitor" : "monitors").")
-            : .failure(AutomationError("No connected monitor accepted the brightness change over DDC/CI.", kind: .invalid))
+            ? .success("Brightness set to \(clamped)% on \(applied) \(applied == 1 ? "monitor" : "monitors").\(ignored.map { " " + $0 }.joined())")
+            : .failure(AutomationError(ignored.isEmpty ? "No connected monitor accepted the brightness change over DDC/CI." : ignored.joined(separator: " "), kind: .invalid))
     }
 
     func setContrast(_ value: Int, display: String? = nil) async -> Result<String, AutomationError> {
@@ -113,18 +126,20 @@ final class DeskKvmService: ObservableObject {
             return .failure(AutomationError("No matching DDC/CI monitor found.", kind: .notFound))
         }
         var applied = 0
+        var ignored: [String] = []
         for target in targets {
-            if await bridge.setContrast(displayID: target.id, percent: clamped) {
-                applied += 1
-                update(target.id) { old in
-                    DeskKvmMonitorSnapshot(id: old.id, name: old.name, isPrimary: old.isPrimary, ddcSupported: old.ddcSupported,
-                                           brightness: old.brightness, contrast: clamped, inputCode: old.inputCode, inputName: old.inputName)
-                }
+            let result = await bridge.setPercentChecked(displayID: target.id, vcp: DdcVcp.contrast, percent: clamped)
+            guard result.sent else { continue }
+            if result.took { applied += 1 } else { ignored.append(target.ignoredMessage("contrast")) }
+            let now = result.actual
+            update(target.id) { old in
+                DeskKvmMonitorSnapshot(id: old.id, name: old.name, isPrimary: old.isPrimary, ddcSupported: old.ddcSupported,
+                                       brightness: old.brightness, contrast: now, inputCode: old.inputCode, inputName: old.inputName, hdr: old.hdr)
             }
         }
         return applied > 0
-            ? .success("Contrast set to \(clamped)% on \(applied) \(applied == 1 ? "monitor" : "monitors").")
-            : .failure(AutomationError("No connected monitor accepted the contrast change over DDC/CI.", kind: .invalid))
+            ? .success("Contrast set to \(clamped)% on \(applied) \(applied == 1 ? "monitor" : "monitors").\(ignored.map { " " + $0 }.joined())")
+            : .failure(AutomationError(ignored.isEmpty ? "No connected monitor accepted the contrast change over DDC/CI." : ignored.joined(separator: " "), kind: .invalid))
     }
 
     func setInput(_ sourceText: String, display: String? = nil) async -> Result<String, AutomationError> {
@@ -143,7 +158,7 @@ final class DeskKvmService: ObservableObject {
                 applied += 1
                 update(target.id) { old in
                     DeskKvmMonitorSnapshot(id: old.id, name: old.name, isPrimary: old.isPrimary, ddcSupported: old.ddcSupported,
-                                           brightness: old.brightness, contrast: old.contrast, inputCode: code, inputName: label)
+                                           brightness: old.brightness, contrast: old.contrast, inputCode: code, inputName: label, hdr: old.hdr)
                 }
             }
         }
@@ -175,14 +190,28 @@ final class DeskKvmService: ObservableObject {
         for step in plan.steps {
             switch step.kind {
             case .brightness:
-                if let id = step.displayID, await bridge.setBrightness(displayID: id, percent: step.value) {
+                var ok = false
+                if let id = step.displayID {
+                    let result = await bridge.setPercentChecked(displayID: id, vcp: DdcVcp.brightness, percent: step.value)
+                    ok = result.sent && result.took
+                }
+                if ok {
                     done += 1
+                } else if let locked = monitors.first(where: { $0.id == step.displayID && $0.hdr == true }) {
+                    notes.append(locked.ignoredMessage("brightness"))
                 } else {
                     notes.append("Could not set brightness on \(step.displayName ?? "monitor").")
                 }
             case .contrast:
-                if let id = step.displayID, await bridge.setContrast(displayID: id, percent: step.value) {
+                var ok = false
+                if let id = step.displayID {
+                    let result = await bridge.setPercentChecked(displayID: id, vcp: DdcVcp.contrast, percent: step.value)
+                    ok = result.sent && result.took
+                }
+                if ok {
                     done += 1
+                } else if let locked = monitors.first(where: { $0.id == step.displayID && $0.hdr == true }) {
+                    notes.append(locked.ignoredMessage("contrast"))
                 } else {
                     notes.append("Could not set contrast on \(step.displayName ?? "monitor").")
                 }

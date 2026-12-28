@@ -69,6 +69,28 @@ final class DdcMonitorBridge: @unchecked Sendable {
         }
     }
 
+    /// Write a percentage and read it back as one job, so another write cannot come between them. `took` is true when it cannot be read.
+    func setPercentChecked(displayID: String, vcp: UInt8, percent: Int) async -> (sent: Bool, took: Bool, actual: Int) {
+        await withCheckedContinuation { cont in
+            queue.async { [weak self] in
+                guard let self else { cont.resume(returning: (false, false, percent)); return }
+                let result: (sent: Bool, took: Bool, actual: Int) = self.withEntries { entries in
+                    guard let entry = entries.first(where: { $0.id.caseInsensitiveCompare(displayID) == .orderedSame }) else {
+                        return (false, false, percent)
+                    }
+                    let maxVal = self.readVcp(entry.service, code: vcp)?.max ?? 100
+                    let raw = DdcInputs.scalePercentToRaw(percent, max: maxVal)
+                    guard self.writeVcp(entry.service, code: vcp, value: UInt16(clamping: Swift.max(0, raw))) else { return (false, false, percent) }
+                    usleep(150_000)
+                    guard let now = self.readVcp(entry.service, code: vcp) else { return (true, true, percent) }
+                    let took = DeskKvmMonitorSnapshot.took(wantedPercent: percent, raw: now.current, max: now.max)
+                    return (true, took, took ? percent : DdcInputs.scaleRawToPercent(now.current, max: now.max))
+                }
+                cont.resume(returning: result)
+            }
+        }
+    }
+
     private func writePercent(displayID: String, vcp: UInt8, percent: Int) async -> Bool {
         await withCheckedContinuation { cont in
             queue.async { [weak self] in

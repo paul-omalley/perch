@@ -119,4 +119,11 @@ struct DeskKvmTests {
         #expect(Automation.problem(with: AutomationInvocation(command: "desk-kvm.preset")) != nil)
         #expect(Automation.problem(with: AutomationInvocation(command: "desk-kvm.preset", args: ["name": .string("Switch to Mac")])) == nil)
     }
+
+    @Test func aWriteTheMonitorIgnoresIsNoticed() {
+        #expect(DeskKvmMonitorSnapshot.took(wantedPercent: 35, raw: 4, max: 10))
+        #expect(!DeskKvmMonitorSnapshot.took(wantedPercent: 60, raw: 100, max: 100))
+        let locked = DeskKvmMonitorSnapshot(id: "a", name: "OLED", isPrimary: true, ddcSupported: true, hdr: true)
+        #expect(locked.ignoredMessage("brightness").contains("HDR is on"))
+    }
 }

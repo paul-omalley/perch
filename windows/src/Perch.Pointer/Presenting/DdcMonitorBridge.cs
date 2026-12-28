@@ -75,6 +75,7 @@ internal sealed class WindowsDdcMonitorBridge : IDdcMonitorBridge
         {
             var list = new List<DeskKvmMonitorSnapshot>();
             var number = 0;
+            var hdr = HdrByDevice();
             try
             {
                 EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (hMonitor, _, _, _) =>
@@ -89,7 +90,7 @@ internal sealed class WindowsDdcMonitorBridge : IDdcMonitorBridge
                     var isPrimary = (info.Flags & 1) != 0;
 
                     var snapshot = ReadMonitorVcp(hMonitor, displayId, displayName, isPrimary);
-                    list.Add(snapshot);
+                    list.Add(snapshot with { Hdr = hdr.TryGetValue(info.Device ?? "", out var on) ? on : null });
                     return true;
                 }, IntPtr.Zero);
             }
@@ -99,6 +100,68 @@ internal sealed class WindowsDdcMonitorBridge : IDdcMonitorBridge
             }
             return list;
         }
+    }
+
+    public DdcCheck? Check(string displayId, byte vcpCode, int wantedPercent)
+    {
+        lock (gate)
+        {
+            Thread.Sleep(150);          // give the monitor time to apply what was just written
+            DdcCheck? check = null;
+            WithPhysicalMonitor(displayId, handle =>
+            {
+                if (GetVcpWithRetry(handle, vcpCode, out var raw, out var max)) check = DdcCheck.From(wantedPercent, (int)raw, (int)max);
+                return true;
+            });
+            return check;
+        }
+    }
+
+    // Whether each display (by its \\.\DISPLAYn name) has HDR on, from the display configuration. Read only.
+    [StructLayout(LayoutKind.Sequential)] private struct Luid { public uint Low; public int High; }
+    [StructLayout(LayoutKind.Sequential)] private struct PathSource { public Luid Adapter; public uint Id; public uint Mode; public uint Status; }
+    [StructLayout(LayoutKind.Sequential)] private struct PathTarget { public Luid Adapter; public uint Id; public uint Mode; public uint Technology; public uint Rotation; public uint Scaling; public uint RefreshTop; public uint RefreshBottom; public uint ScanLine; public int Available; public uint Status; }
+    [StructLayout(LayoutKind.Sequential)] private struct PathInfo { public PathSource Source; public PathTarget Target; public uint Flags; }
+    [StructLayout(LayoutKind.Sequential, Size = 64)] private struct ModeInfo { public uint Type; }
+    [StructLayout(LayoutKind.Sequential)] private struct InfoHeader { public int Type; public int Size; public Luid Adapter; public uint Id; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] private struct SourceName { public InfoHeader Header; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Gdi; }
+    [StructLayout(LayoutKind.Sequential)] private struct ColorInfo { public InfoHeader Header; public uint Value; public int Encoding; public uint BitsPerChannel; }
+
+    // Windows 11 24H2 on: says which mode is active, since "advanced colour" is also on for a wide-gamut screen that is not in HDR.
+    [StructLayout(LayoutKind.Sequential)] private struct ColorInfo2 { public InfoHeader Header; public uint Value; public int Encoding; public uint BitsPerChannel; public int ActiveMode; }
+
+    [DllImport("user32.dll", EntryPoint = "DisplayConfigGetDeviceInfo")] private static extern int GetColorInfo2(ref ColorInfo2 info);
+    [DllImport("user32.dll")] private static extern int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);
+    [DllImport("user32.dll")] private static extern int QueryDisplayConfig(uint flags, ref uint paths, [Out] PathInfo[] path, ref uint modes, [Out] ModeInfo[] mode, IntPtr topology);
+    [DllImport("user32.dll", EntryPoint = "DisplayConfigGetDeviceInfo")] private static extern int GetSourceName(ref SourceName info);
+    [DllImport("user32.dll", EntryPoint = "DisplayConfigGetDeviceInfo")] private static extern int GetColorInfo(ref ColorInfo info);
+
+    private static Dictionary<string, bool> HdrByDevice()
+    {
+        var result = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            const uint activePaths = 2;
+            if (GetDisplayConfigBufferSizes(activePaths, out var pathCount, out var modeCount) != 0) return result;
+            var paths = new PathInfo[pathCount];
+            var modes = new ModeInfo[modeCount];
+            if (QueryDisplayConfig(activePaths, ref pathCount, paths, ref modeCount, modes, IntPtr.Zero) != 0) return result;
+            for (var i = 0; i < pathCount; i++)
+            {
+                var name = new SourceName { Header = new InfoHeader { Type = 1, Size = Marshal.SizeOf<SourceName>(), Adapter = paths[i].Source.Adapter, Id = paths[i].Source.Id }, Gdi = "" };
+                if (GetSourceName(ref name) != 0) continue;
+                const int sdrWideGamutOrHdr = 15, advancedColor = 9, hdrMode = 2;
+                var newer = new ColorInfo2 { Header = new InfoHeader { Type = sdrWideGamutOrHdr, Size = Marshal.SizeOf<ColorInfo2>(), Adapter = paths[i].Target.Adapter, Id = paths[i].Target.Id } };
+                if (GetColorInfo2(ref newer) == 0) { result[name.Gdi] = newer.ActiveMode == hdrMode; continue; }
+                var color = new ColorInfo { Header = new InfoHeader { Type = advancedColor, Size = Marshal.SizeOf<ColorInfo>(), Adapter = paths[i].Target.Adapter, Id = paths[i].Target.Id } };
+                if (GetColorInfo(ref color) == 0) result[name.Gdi] = (color.Value & 2) != 0;
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Warn("desk-kvm: could not read HDR state: " + e.Message);
+        }
+        return result;
     }
 
     public bool SetBrightness(string displayId, int percent) =>

@@ -11,6 +11,12 @@ Desk KVM Mode lets you adjust external monitor brightness, contrast and input so
 
 A `--display` value that is a whole number picks the monitor in that position before it is matched against names.
 
+## HDR
+
+A monitor in HDR mode usually locks its brightness and contrast, while still accepting the command. Perch shows whether HDR is on for each monitor
+(`hdr` in the monitor's JSON), reads each value back after setting it, and says which monitor did not take it. On the Mac, HDR is matched to a monitor
+by its name, and is left out when two screens of one name differ.
+
 ## Platform notes
 
 - **Windows:** Uses `dxva2.dll` physical monitor handles (`GetVCPFeatureAndVCPFeatureReply` and `SetVCPFeature`) matched against `user32.dll` display IDs. All DDC/CI I/O runs off the UI thread with serialised access, a 50 ms settle delay and one retry. Built-in laptop panels gracefully report DDC/CI as unsupported.
