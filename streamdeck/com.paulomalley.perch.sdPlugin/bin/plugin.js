@@ -2,7 +2,7 @@
 // The logic is in core.js (so it can be tested without a Stream Deck) and the pictures in icons.js.
 
 import streamDeck, { SingletonAction } from "@elgato/streamdeck";
-import { KINDS, PerchClient, PerchOffline, StatePoller, commandFor, runtimeAfter, viewFor } from "./core.js";
+import { EventStream, KINDS, PerchClient, PerchOffline, StatePoller, commandFor, runtimeAfter, viewFor } from "./core.js";
 import { GLYPH_NAMES, dataUrl, keySvg } from "./icons.js";
 
 const client = new PerchClient();
@@ -10,7 +10,7 @@ let latest = null;                                   // the last state from Perc
 const buttons = new Map();                           // action id -> { action, kind, settings, runtime, shown } (runtime: what the button remembers, such as a break it started)
 const GLYPH_FOR = { keyCaps: "keystrokes", keySound: "keystrokes", keepAwake: "keepAwake", focusDim: "focusDim", hideDesktop: "hideDesktop", mirror: "mirror", keystrokes: "keystrokes",
                     cursorRing: "cursorRing", cursorWrap: "cursorWrap", autoHideCursor: "autoHideCursor", spotlight: "spotlight", alwaysOnTop: "alwaysOnTop",
-                    zoom: "zoom", draw: "draw", mouseJump: "mouseJump", breakTimer: "breakTimer", workspace: "workspace", pause: "pause", scrollDirection: "scrollDirection", smoothScroll: "smoothScroll", runAction: "runAction", command: "command" };
+                    zoom: "zoom", draw: "draw", mouseJump: "mouseJump", breakTimer: "breakTimer", workspace: "workspace", pause: "pause", scrollDirection: "scrollDirection", smoothScroll: "smoothScroll", runAction: "runAction", command: "command", scene: "scene", teleprompter: "teleprompter" };
 for (const g of Object.values(GLYPH_FOR)) if (!GLYPH_NAMES.includes(g)) throw new Error(`No drawing for ${g}`);
 
 /** Draw one button for the current state, sending Stream Deck only what changed. */
@@ -34,6 +34,8 @@ function render(button, now = Date.now()) {
 function renderAll() { for (const button of buttons.values()) render(button); }
 
 const poller = new StatePoller(client, (state) => { latest = state; renderAll(); });
+// With the event stream up a change shows at once, so the poll (which still covers what has no event) can ease off.
+const events = new EventStream(client, () => poller.refreshNow(), { onConnected: (up) => { poller.intervalMs = up ? 3000 : 1000; } });
 
 /** One class per kind of button; they differ only in the id in the manifest and the kind. */
 function makeAction(kindName) {
@@ -43,12 +45,13 @@ function makeAction(kindName) {
     onWillAppear(ev) {
       buttons.set(ev.action.id, { action: ev.action, kind: kindName, settings: ev.payload.settings ?? {}, runtime: {}, shown: null });
       poller.start();
+      events.start();
       render(buttons.get(ev.action.id));
     }
 
     onWillDisappear(ev) {
       buttons.delete(ev.action.id);
-      if (buttons.size === 0) poller.stop();
+      if (buttons.size === 0) { poller.stop(); events.stop(); }
     }
 
     onDidReceiveSettings(ev) {
@@ -57,6 +60,14 @@ function makeAction(kindName) {
       button.settings = ev.payload.settings ?? {};
       button.shown = null;
       render(button);
+    }
+
+    // The settings panel has no token, so it asks the plugin for the list of workspaces.
+    async onSendToPlugin(ev) {
+      if (ev.payload?.event !== "getWorkspaces") return;
+      let workspaces = [];
+      try { workspaces = await client.workspaces(); } catch { /* not running: the panel keeps what is saved */ }
+      await streamDeck.ui.sendToPropertyInspector({ event: "workspaces", workspaces });
     }
 
     async onKeyDown(ev) {

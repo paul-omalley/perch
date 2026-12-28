@@ -77,6 +77,12 @@ const GLYPHS = {
     <rect x="3" y="5" width="18" height="34" rx="3.5" fill="none" stroke="${fg}" stroke-width="3"/>
     <rect x="25" y="5" width="16" height="15" rx="3.5" fill="${hi}" stroke="${hi}" stroke-width="3" stroke-linejoin="round"/>
     <rect x="25" y="24" width="16" height="15" rx="3.5" fill="none" stroke="${fg}" stroke-width="3"/>`,
+  scene: ({ fg, hi, on }) => `
+    <rect x="4" y="16" width="36" height="24" rx="4" ${on ? `fill="${fg}"` : `fill="none" stroke="${fg}" stroke-width="3"`}/>
+    <path d="M4 16l4-10 8 2-4 8M20 9l8 2-4 5M32 12l8 2" fill="none" stroke="${hi}" stroke-width="3" stroke-linejoin="round"/>`,
+  teleprompter: ({ fg, hi }) => `
+    <rect x="6" y="4" width="32" height="36" rx="4" fill="none" stroke="${fg}" stroke-width="3"/>
+    <path d="M13 13h18M13 21h18M13 29h11" stroke="${hi}" stroke-width="3" stroke-linecap="round"/>`,
   runAction: ({ fg, hi }) => `<path d="M25 3L10 25h11l-3 16L34 18H23z" fill="${hi}" stroke="${fg}" stroke-width="2" stroke-linejoin="round"/>`,
   command: ({ fg, hi }) => `
     <rect x="3" y="7" width="38" height="30" rx="5" fill="none" stroke="${fg}" stroke-width="3"/>

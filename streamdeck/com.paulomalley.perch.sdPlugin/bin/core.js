@@ -11,16 +11,17 @@ import path from "node:path";
 /** The places the file can be, most likely first. `PERCH_AUTOMATION_FILE` wins (that is how the tests point at a mock). */
 export function automationFileCandidates({ env = process.env, platform = process.platform, home = os.homedir() } = {}) {
   if (env.PERCH_AUTOMATION_FILE) return [env.PERCH_AUTOMATION_FILE];
+  const { join } = platform === "win32" ? path.win32 : path.posix;       // the paths of the platform asked about
   if (platform === "win32") {
-    const roaming = env.APPDATA || path.join(home, "AppData", "Roaming");
-    const local = env.LOCALAPPDATA || path.join(home, "AppData", "Local");
+    const roaming = env.APPDATA || join(home, "AppData", "Roaming");
+    const local = env.LOCALAPPDATA || join(home, "AppData", "Local");
     return [
-      path.join(roaming, "Perch", "automation.json"),             // where Perch for Windows keeps its data
-      path.join(roaming, "TrackballRemapper", "automation.json"), // the name the Mac app uses
-      path.join(local, "Perch", "automation.json"),
+      join(roaming, "Perch", "automation.json"),             // where Perch for Windows keeps its data
+      join(roaming, "TrackballRemapper", "automation.json"), // the name the Mac app uses
+      join(local, "Perch", "automation.json"),
     ];
   }
-  return [path.join(home, "Library", "Application Support", "TrackballRemapper", "automation.json")];
+  return [join(home, "Library", "Application Support", "TrackballRemapper", "automation.json")];
 }
 
 /** The contents of the first usable automation file, or null. */
@@ -85,19 +86,75 @@ export class PerchClient {
 
   /** The state snapshot, or throws PerchOffline. */
   async state() {
-    const { status, json } = await this.#withRetry("GET", "/v1/state");
-    if (status !== 200) throw new PerchOffline(`Perch answered ${status}`);
-    return json;
+    const { status, json } = await this.#withRetry("GET", "/v2/state");
+    if (status !== 200 || !json.ok) throw new PerchOffline(`Perch answered ${status}`);
+    return json.data;
   }
 
   /** Run a command. Returns { ok, message, error, state }. Throws PerchOffline when Perch cannot be reached. */
   async command(command, args = {}) {
-    const { json } = await this.#withRetry("POST", "/v1/command", { command, args });
-    return json;
+    const { json } = await this.#withRetry("POST", "/v2/command", { command, args });
+    return json.ok ? { ok: true, message: json.data?.message, state: json.data?.state } : { ok: false, error: json.error?.message };
+  }
+
+  /** The workspaces' ids and names, in Perch's order. */
+  async workspaces() {
+    const { status, json } = await this.#withRetry("GET", "/v2/workspaces?limit=1000");
+    if (status !== 200 || !json.ok) throw new PerchOffline(`Perch answered ${status}`);
+    return (json.data.items ?? []).map(({ id, name }) => ({ id, name }));
   }
 }
 
 export class PerchOffline extends Error {}
+
+// ---------------------------------------------------------------- Perch's event stream
+
+/**
+ * Listens to GET /v2/events so a button follows a change made in Perch at once. It carries no state: `onChange` means "ask again".
+ * It reconnects for as long as it runs; `onConnected` says whether the stream is up, so the poller can ease off.
+ */
+export class EventStream {
+  constructor(client, onChange, { onConnected = () => {}, retryMs = 3000, fetchImpl = globalThis.fetch } = {}) {
+    this.client = client; this.onChange = onChange; this.onConnected = onConnected; this.retryMs = retryMs; this.fetch = fetchImpl;
+    this.abort = null; this.timer = null; this.wake = null;
+  }
+
+  start() {
+    if (this.abort) return;
+    this.abort = new AbortController();
+    this.#run(this.abort.signal);
+  }
+
+  stop() {
+    this.abort?.abort(); this.abort = null;
+    clearTimeout(this.timer); this.wake?.();
+  }
+
+  async #run(signal) {
+    while (!signal.aborted) {
+      try {
+        const automation = this.client.readAutomationFile();
+        if (automation) {
+          const response = await this.fetch(`http://127.0.0.1:${automation.port}/v2/events?types=feature.changed,setting.changed,workspace.changed`,
+            { headers: { Authorization: `Bearer ${automation.token}` }, signal });
+          if (response.ok) {
+            this.onConnected(true);
+            let text = "";
+            for await (const chunk of response.body) {
+              text += Buffer.from(chunk).toString("utf8");
+              const events = text.split("\n\n");
+              text = events.pop();                                 // the last piece may be half an event
+              if (events.some((e) => /^event: (?!stream\.hello)/m.test(e))) this.onChange();
+            }
+          }
+        }
+      } catch { /* not running, restarting or stopped: try again */ }
+      this.onConnected(false);
+      if (signal.aborted) break;
+      await new Promise((resolve) => { this.wake = resolve; this.timer = setTimeout(resolve, this.retryMs); });
+    }
+  }
+}
 
 // ---------------------------------------------------------------- one poller for every button
 
@@ -120,11 +177,21 @@ export class StatePoller {
     if (this.running) await this.#tick();
   }
 
-  async #tick() {
+  /** One request at a time: asking while one is out means "once more after it", so there is only ever one timer. */
+  #tick() {
+    if (this.busy) { this.again = true; return this.busy; }
+    this.busy = this.#poll().finally(() => { this.busy = null; });
+    return this.busy;
+  }
+
+  async #poll() {
     let state = null;
-    try { state = await this.client.state(); } catch { state = null; }
-    this.last = state;
-    try { this.onState(state); } catch { /* a listener's mistake must not stop the polling */ }
+    do {
+      this.again = false;
+      try { state = await this.client.state(); } catch { state = null; }
+      this.last = state;
+      try { this.onState(state); } catch { /* a listener's mistake must not stop the polling */ }
+    } while (this.again && this.running);
     if (this.running) this.timer = this.setTimer(() => this.#tick(), state ? this.intervalMs : this.offlineIntervalMs);
   }
 }
@@ -154,11 +221,21 @@ export const KINDS = {
   mouseJump:   { id: "com.paulomalley.perch.mousejump",   label: "Mouse Jump" },
   breakTimer:  { id: "com.paulomalley.perch.breaktimer",  label: "Break Timer" },
   workspace:   { id: "com.paulomalley.perch.workspace",   label: "Workspace" },
+  scene:       { id: "com.paulomalley.perch.scene",       label: "Scene" },
+  teleprompter: { id: "com.paulomalley.perch.teleprompter", label: "Teleprompter" },
   pause:       { id: "com.paulomalley.perch.pause",       label: "Pause Perch",  prefix: "perch" },
   scrollDirection: { id: "com.paulomalley.perch.scrolldirection", label: "Scroll Direction" },
   smoothScroll:    { id: "com.paulomalley.perch.smoothscroll",    label: "Smooth Scrolling" },
   runAction:   { id: "com.paulomalley.perch.runaction",   label: "Run Action" },
   command:     { id: "com.paulomalley.perch.command",     label: "Perch Command" },
+};
+
+/** What a Teleprompter button can do, and the command for each. */
+export const TELEPROMPTER_PRESSES = {
+  show: { title: "Tele-\nprompter", command: "teleprompter.toggle", args: {} },
+  play: { title: "Play /\nPause", command: "teleprompter.toggle-play", args: {} },
+  next: { title: "Next\nsection", command: "teleprompter.jump", args: { sections: 1 } },
+  back: { title: "Previous\nsection", command: "teleprompter.jump", args: { sections: -1 } },
 };
 
 export const SCROLL_DIRECTIONS = ["natural", "traditional", "system"];
@@ -217,6 +294,13 @@ export function viewFor(kindName, state, settings = {}, now = Date.now(), runtim
       const name = String(settings.name || "").trim();
       return { state: 0, title: String(settings.title || "").trim() || name || "Workspace", offline: false };
     }
+    case "scene": {
+      const name = String(settings.name || "").trim();
+      const on = !!state.scene?.active && name !== "" && String(state.scene.name ?? "").toLowerCase() === name.toLowerCase();
+      return { state: on ? 1 : 0, title: name || "Scene", offline: false };
+    }
+    case "teleprompter":
+      return { state: 0, title: (TELEPROMPTER_PRESSES[settings.press] ?? TELEPROMPTER_PRESSES.show).title, offline: false };
     case "runAction":
       return { state: 0, title: (settings.title || "").trim() || (settings.id ? settings.id : "Run\nAction"), offline: false };
     case "command":
@@ -295,6 +379,14 @@ export function commandFor(kindName, settings = {}, state = null, runtime = {}, 
     case "workspace": {
       const name = String(settings.name || "").trim();
       return name ? { command: "workspace.run", args: { name } } : { error: "Set a workspace in the button's settings" };
+    }
+    case "scene": {
+      const name = String(settings.name || "").trim();
+      return name ? { command: "scene.toggle", args: { name } } : { error: "Set a scene in the button's settings" };
+    }
+    case "teleprompter": {
+      const { command, args } = TELEPROMPTER_PRESSES[settings.press] ?? TELEPROMPTER_PRESSES.show;
+      return { command, args };
     }
     case "pause":
       return { command: "perch.toggle", args: {} };

@@ -24,11 +24,13 @@ export class MockPerch {
   constructor({ file = process.env.PERCH_AUTOMATION_FILE || path.join(os.tmpdir(), `perch-mock-${process.pid}.json`), port = 0, token = crypto.randomBytes(32).toString("hex") } = {}) {
     this.file = file; this.wantedPort = port; this.token = token;
     this.log = [];                                  // every command received, for the tests
+    this.streams = new Set();                       // open /v2/events connections
     this.reset();
   }
 
   reset() {
     this.paused = false;
+    this.scene = { active: false };
     this.features = { keepAwake: { on: false }, focusDim: { on: false }, hideDesktop: { on: false }, mirror: { on: false }, keystrokes: { on: true }, cursorRing: { on: true }, cursorWrap: { on: false }, autoHideCursor: { on: false }, spotlight: { on: false } };
     this.pinned = 0;                                // how many windows Always On Top has pinned
     this.breakTimer = null;                         // { minutes } while a break is showing (Perch's real state does not say; the mock keeps it for the tests)
@@ -39,7 +41,7 @@ export class MockPerch {
   state() {
     const keepAwake = { on: this.keepAwake.on, detail: this.keepAwake.detail, endsAt: this.keepAwake.endsAt };
     const alwaysOnTop = { on: this.pinned > 0, ...(this.pinned > 0 ? { detail: `${this.pinned} window${this.pinned === 1 ? "" : "s"}` } : {}) };
-    return { app: "Perch", version: "1.14.0", platform: "mock", paused: this.paused, features: { ...this.features, keepAwake, alwaysOnTop }, settings: { ...this.settings } };
+    return { app: "Perch", version: "1.14.0", platform: "mock", paused: this.paused, scene: { ...this.scene }, features: { ...this.features, keepAwake, alwaysOnTop }, settings: { ...this.settings } };
   }
 
   async start() {
@@ -73,27 +75,44 @@ export class MockPerch {
   }
 
   #send(res, status, body) { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); }
+  #ok(res, data) { this.#send(res, 200, { ok: true, data, meta: { apiVersion: "2.0" } }); }
+  #fail(res, status, code, message) { this.#send(res, status, { ok: false, error: { code, message }, meta: { apiVersion: "2.0" } }); }
+
+  /** Tell every event stream that something changed. */
+  emit(type = "feature.changed") {
+    for (const res of this.streams) res.write(`id: 1\nevent: ${type}\ndata: {}\n\n`);
+  }
 
   #handle(req, res) {
-    if (req.headers.origin) return this.#send(res, 403, { ok: false, error: "Refused (browser request)" });
+    if (req.headers.origin) return this.#fail(res, 403, "permission-denied", "Refused (browser request)");
     const host = req.headers.host || "";
-    if (host !== `127.0.0.1:${this.port}` && host !== `localhost:${this.port}`) return this.#send(res, 403, { ok: false, error: "Refused (host)" });
-    if (req.method === "GET" && req.url === "/ping") return this.#send(res, 200, { app: "Perch", version: "1.14.0", platform: "mock" });
-    if (req.headers.authorization !== `Bearer ${this.token}`) return this.#send(res, 401, { ok: false, error: "Missing or wrong token" });
-    if (req.method === "GET" && req.url === "/v1/state") return this.#send(res, 200, this.state());
-    if (req.method === "GET" && req.url === "/v1/commands") return this.#send(res, 200, { commands: [] });
-    if (req.method === "POST" && req.url === "/v1/command") {
+    if (host !== `127.0.0.1:${this.port}` && host !== `localhost:${this.port}`) return this.#fail(res, 403, "permission-denied", "Refused (host)");
+    const route = req.url.split("?")[0];
+    if (req.method === "GET" && route === "/ping") return this.#send(res, 200, { app: "Perch", version: "1.14.0", platform: "mock", apiVersion: "2.0" });
+    if (req.headers.authorization !== `Bearer ${this.token}`) return this.#fail(res, 401, "unauthorized", "Missing or wrong token");
+    if (req.method === "GET" && route === "/v2/state") return this.#ok(res, this.state());
+    if (req.method === "GET" && route === "/v2/workspaces") return this.#ok(res, { items: WORKSPACES });
+    if (req.method === "GET" && route === "/v2/events") {
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      res.write(`id: 0\nevent: stream.hello\ndata: {}\n\n`);
+      this.streams.add(res);
+      res.on("close", () => this.streams.delete(res));
+      return;
+    }
+    if (req.method === "POST" && route === "/v2/command") {
       let body = "";
       req.on("data", (c) => { body += c; });
       req.on("end", () => {
         let request;
-        try { request = JSON.parse(body); } catch { return this.#send(res, 400, { ok: false, error: "Not JSON" }); }
+        try { request = JSON.parse(body); } catch { return this.#fail(res, 400, "invalid-argument", "Not JSON"); }
         const result = this.run(String(request.command || ""), request.args || {});
-        this.#send(res, result.ok ? 200 : 400, { ...result, ...(result.ok ? { state: this.state() } : {}) });
+        if (!result.ok) return this.#fail(res, 400, "invalid-argument", result.error);
+        this.#ok(res, { message: result.message, state: this.state() });
+        this.emit();
       });
       return;
     }
-    this.#send(res, 404, { ok: false, error: "Not found" });
+    this.#fail(res, 404, "not-found", "Not found");
   }
 
   /** Run one command against the pretend state. */
@@ -126,6 +145,13 @@ export class MockPerch {
       this.breakTimer = { minutes: args.minutes === undefined ? 10 : Number(args.minutes) };
       return { ok: true, message: `Break timer started for ${this.breakTimer.minutes} minutes` };
     }
+    if (command === "scene.toggle") {
+      if (!args.name) return { ok: false, error: "scene.toggle needs an id or a name." };
+      const on = !(this.scene.active && this.scene.name === args.name);
+      this.scene = on ? { active: true, name: String(args.name) } : { active: false };
+      return { ok: true, message: `Scene ${args.name} ${on ? "on" : "off"}` };
+    }
+    if (["teleprompter.toggle", "teleprompter.toggle-play", "teleprompter.jump"].includes(command)) return { ok: true, message: "Teleprompter" };
     if (command === "break.stop") { this.breakTimer = null; return { ok: true, message: "Break timer ended" }; }
     if (command === "workspace.run") {
       const wanted = String(args.id ?? args.name ?? "").trim().toLowerCase();

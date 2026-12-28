@@ -236,3 +236,12 @@ test("when Perch goes away the buttons grey out, and they come back when it retu
   await mock.start();                                   // a new port, written to the same file
   await waitFor((m) => m.event === "setTitle" && m.context === ctx("focusDim") && !/not running/.test(m.payload.title) && sent.indexOf(m) >= marker, 8000);
 });
+
+test("the workspace panel is given Perch's list", async () => {
+  appear("workspace");
+  send({ event: "propertyInspectorDidAppear", action: KINDS.workspace.id, context: ctx("workspace"), device: "dev1" });
+  send({ event: "sendToPlugin", action: KINDS.workspace.id, context: ctx("workspace"), payload: { event: "getWorkspaces" } });
+  const reply = await waitFor((m) => m.event === "sendToPropertyInspector");
+  assert.equal(reply.payload.workspaces[0].name, "Morning setup");
+});
+
