@@ -145,7 +145,7 @@ public enum Automation {
         list.append(AutomationCommandInfo(id: "setting.set", title: "Change a setting", safety: .safe, args: ["key", "value"], summary: "Change one of the settings Perch lets automation use"))
         list.append(AutomationCommandInfo(id: "action.run", title: "Run a button action", safety: .guarded, args: ["id"], summary: "Run any action from the catalogue, for example snapLeft"))
         list.append(AutomationCommandInfo(id: "audio.list", title: "List the audio devices", safety: .safe, summary: "Every audio device, which are the defaults and which are muted"))
-        list.append(AutomationCommandInfo(id: "audio.mute", title: "Mute a microphone or output", safety: .safe, args: ["scope", "device"], summary: "Mute the default microphone, or the device and scope given (scope is input or output)"))
+        list.append(AutomationCommandInfo(id: "audio.mute", title: "Mute a microphone or output", safety: .guarded, args: ["scope", "device"], summary: "Mute the default microphone, or the device and scope given (scope is input or output)"))
         list.append(AutomationCommandInfo(id: "audio.unmute", title: "Unmute a microphone or output", safety: .guarded, args: ["scope", "device"], summary: "Unmute the default microphone, or the device and scope given"))
         list.append(AutomationCommandInfo(id: "audio.toggle-mute", title: "Mute or unmute", safety: .guarded, args: ["scope", "device"], summary: "Toggle the mute of the default microphone, or of the device and scope given"))
         list.append(AutomationCommandInfo(id: "audio.output", title: "Choose the output", safety: .guarded, args: ["device"], summary: "Make a device the default output, by name or id"))

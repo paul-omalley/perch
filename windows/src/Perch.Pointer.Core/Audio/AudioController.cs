@@ -142,13 +142,13 @@ public sealed class AudioController
     private string? heldLive;
 
     /// <summary>Whether a microphone is silent right now, as it reports itself; null when it is not there or cannot say.</summary>
-    public bool? InputMuted(string uid) => Silent(uid, AudioScope.Input);
+    public bool? InputMuted(string uid) =>
+        hardware.Devices().FirstOrDefault(d => d.Uid == uid) is { } found ? Silent(found, AudioScope.Input) : null;
 
-    private bool? Silent(string uid, AudioScope scope)
+    private bool? Silent(AudioDevice device, AudioScope scope)
     {
-        var device = hardware.Devices().FirstOrDefault(d => d.Uid == uid);
-        if (device == null || !device.Has(scope)) return null;
-        var level = hardware.Level(new AudioKey(uid, scope));
+        if (!device.Has(scope)) return null;
+        var level = hardware.Level(new AudioKey(device.Uid, scope));
         return device.MuteControlFor(scope) switch { MuteControl.Mute => level.Muted, MuteControl.VolumeOnly => level.Volume is { } v ? v == 0f : null, _ => null };
     }
 
@@ -196,13 +196,13 @@ public sealed class AudioController
             bool mute;
             if (verb == "toggle-mute")
             {
-                if (Silent(uid, on) is not { } silent) return (false, $"{found[0].Name} does not say whether it is muted.", null, null);
+                if (Silent(found[0], on) is not { } silent) return (false, $"{found[0].Name} does not say whether it is muted.", null, "internal");
                 mute = !silent;
             }
             else mute = verb == "mute";
             message = SetMuted(mute, uid, on);
         }
-        return IsFailure(message) ? (false, message, null, null) : (true, message, null, null);
+        return IsFailure(message) ? (false, message, null, "internal") : (true, message, null, null);
     }
 
     private JsonObject ListJson(IReadOnlyList<AudioDevice> devices)
@@ -213,8 +213,8 @@ public sealed class AudioController
         foreach (var d in devices)
         {
             var o = new JsonObject { ["uid"] = d.Uid, ["name"] = d.Name, ["output"] = d.HasOutput, ["input"] = d.HasInput };
-            if (d.HasOutput) { o["defaultOutput"] = d.Uid == output; if (Silent(d.Uid, AudioScope.Output) is { } m) o["mutedOutput"] = m; }
-            if (d.HasInput) { o["defaultInput"] = d.Uid == input; if (Silent(d.Uid, AudioScope.Input) is { } m) o["mutedInput"] = m; }
+            if (d.HasOutput) { o["defaultOutput"] = d.Uid == output; if (Silent(d, AudioScope.Output) is { } m) o["mutedOutput"] = m; }
+            if (d.HasInput) { o["defaultInput"] = d.Uid == input; if (Silent(d, AudioScope.Input) is { } m) o["mutedInput"] = m; }
             list.Add(o);
         }
         return new JsonObject { ["devices"] = list };

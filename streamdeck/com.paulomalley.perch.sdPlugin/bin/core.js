@@ -266,7 +266,13 @@ const AUDIO_MODES = {
 };
 const audioMode = (settings) => AUDIO_MODES[settings.mode] ?? AUDIO_MODES.micMute;
 const defaultDevice = (devices, scope) => devices?.find((d) => d[scope === "output" ? "defaultOutput" : "defaultInput"]);
-const sameDevice = (d, wanted) => d.uid === wanted || d.name.toLowerCase().includes(wanted.toLowerCase());
+/** The device a setting names, the way Perch picks it: its id or exact name first, else the one device whose name holds it. */
+function namedDevice(devices, scope, wanted) {
+  const side = (devices ?? []).filter((d) => d[scope]), w = wanted.toLowerCase();
+  let found = side.filter((d) => d.uid === wanted || d.name.toLowerCase() === w);
+  if (!found.length) found = side.filter((d) => d.name.toLowerCase().includes(w));
+  return found.length === 1 ? found[0] : undefined;
+}
 
 export const SCROLL_DIRECTIONS = ["natural", "traditional", "system"];
 const SCROLL_TITLES = { natural: "Natural", traditional: "Traditional", system: "System" };
@@ -340,8 +346,10 @@ export function viewFor(kindName, state, settings = {}, now = Date.now(), runtim
         return { state: muted ? 1 : 0, title: muted === undefined ? mode.title : `${mode.title}\n${muted ? "muted" : "on"}`, offline: false };
       }
       const wanted = String(settings.device || "").trim();
-      const on = !!(wanted && current && sameDevice(current, wanted));
-      return { state: on ? 1 : 0, title: wanted ? wanted.slice(0, 12) : mode.title, offline: false };
+      const named = wanted ? namedDevice(state.audio, mode.scope, wanted) : undefined;
+      const on = !!(named && current && named.uid === current.uid);
+      const label = named?.name ?? (String(settings.deviceName || "").trim() || wanted);
+      return { state: on ? 1 : 0, title: label ? label.slice(0, 12) : mode.title, offline: false };
     }
     case "teleprompter":
       return { state: 0, title: (TELEPROMPTER_PRESSES[settings.press] ?? TELEPROMPTER_PRESSES.show).title, offline: false };

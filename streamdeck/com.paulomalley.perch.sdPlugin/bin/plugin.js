@@ -83,21 +83,28 @@ function makeAction(kindName) {
       await streamDeck.ui.sendToPropertyInspector({ event: "workspaces", workspaces });
     }
 
-    async onKeyDown(ev) {
-      const button = buttons.get(ev.action.id);
-      const settings = button?.settings ?? ev.payload.settings ?? {};
-      await this.send(ev.action, button, commandFor(kindName, settings, latest, button?.runtime));
+    onKeyDown(ev) {
+      return this.queue(ev, (settings, runtime) => commandFor(kindName, settings, latest, runtime));
     }
 
-    async onDialDown(ev) {
-      const button = buttons.get(ev.action.id);
-      await this.send(ev.action, button, pushFor(kindName, button?.settings ?? ev.payload.settings ?? {}, latest));
+    onDialDown(ev) {
+      return this.queue(ev, (settings) => pushFor(kindName, settings, latest));
     }
 
-    async onDialRotate(ev) {
+    onDialRotate(ev) {
+      return this.queue(ev, (settings) => rotateFor(kindName, settings, latest, ev.payload.ticks));
+    }
+
+    // One press at a time per button, each worked out from what the one before it left: two quick dial clicks move two devices on.
+    queue(ev, work) {
       const button = buttons.get(ev.action.id);
-      const request = rotateFor(kindName, button?.settings ?? ev.payload.settings ?? {}, latest, ev.payload.ticks);
-      if (request) await this.send(ev.action, button, request);
+      const run = async () => {
+        const request = work(button?.settings ?? ev.payload.settings ?? {}, button?.runtime);
+        if (request) await this.send(ev.action, button, request);
+      };
+      if (!button) return run();
+      button.tail = (button.tail ?? Promise.resolve()).then(run).catch((error) => streamDeck.logger.error(`${kindName}: ${error}`));
+      return button.tail;
     }
 
     async send(action, button, request) {
@@ -110,7 +117,8 @@ function makeAction(kindName) {
         const reply = await client.command(request.command, request.args, { legacy: kindName === "command" });
         if (reply.ok) {
           if (button) button.runtime = runtimeAfter(kindName, request, button.runtime, Date.now(), reply.state);
-          if (reply.state) latest = reply.state;
+          // A reply's state has no device list: keep the last one until the poll brings the new one.
+          if (reply.state) latest = latest?.audio ? { ...reply.state, audio: latest.audio } : reply.state;
           renderAll();
           await action.showOk?.();
         } else {
@@ -121,7 +129,8 @@ function makeAction(kindName) {
         if (!(error instanceof PerchOffline)) streamDeck.logger.error(`${request.command}: ${error}`);
         await action.showAlert();
       }
-      poller.refreshNow();
+      const refreshed = poller.refreshNow();
+      if (kindName === "audio") await refreshed;
     }
   };
 }

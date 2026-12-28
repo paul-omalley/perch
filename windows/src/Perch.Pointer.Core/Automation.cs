@@ -235,7 +235,7 @@ public static class Automation
         list.Add(new("action.run", "Run a button action", AutomationSafety.Guarded, new[] { "id" }, "Run any action from the catalogue, for example snapLeft"));
         list.Add(new("macro.run", "Run a macro", AutomationSafety.Guarded, new[] { "id" }, "Run a macro by its id or name"));
         list.Add(new("audio.list", "List the audio devices", AutomationSafety.Safe, Array.Empty<string>(), "Every audio device, which are the defaults and which are muted"));
-        list.Add(new("audio.mute", "Mute a microphone or output", AutomationSafety.Safe, new[] { "scope", "device" }, "Mute the default microphone, or the device and scope given (scope is input or output)"));
+        list.Add(new("audio.mute", "Mute a microphone or output", AutomationSafety.Guarded, new[] { "scope", "device" }, "Mute the default microphone, or the device and scope given (scope is input or output)"));
         list.Add(new("audio.unmute", "Unmute a microphone or output", AutomationSafety.Guarded, new[] { "scope", "device" }, "Unmute the default microphone, or the device and scope given"));
         list.Add(new("audio.toggle-mute", "Mute or unmute", AutomationSafety.Guarded, new[] { "scope", "device" }, "Toggle the mute of the default microphone, or of the device and scope given"));
         list.Add(new("audio.output", "Choose the output", AutomationSafety.Guarded, new[] { "device" }, "Make a device the default output, by name or id"));

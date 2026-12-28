@@ -3203,7 +3203,7 @@
    "mute"
   ],
   "summary": "Mute a microphone or output",
-  "tier": "safe",
+  "tier": "guarded",
   "platforms": [
    "mac",
    "windows"
@@ -3379,7 +3379,7 @@
    {
     "name": "device",
     "type": "string",
-    "required": false,
+    "required": true,
     "variadic": true,
     "description": "A device's name or id"
    }
@@ -3422,7 +3422,7 @@
    {
     "name": "device",
     "type": "string",
-    "required": false,
+    "required": true,
     "variadic": true,
     "description": "A device's name or id"
    }

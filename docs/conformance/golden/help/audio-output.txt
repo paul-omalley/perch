@@ -1,14 +1,14 @@
 perch audio output: Choose the output
 
 Usage:
-  perch audio output [options] [<device>...]
+  perch audio output [options] <device>...
 
 Makes a device the default output.
 
 [guarded]
 
 Arguments:
-  <device>...  A device's name or id Optional.
+  <device>...  A device's name or id
 
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch

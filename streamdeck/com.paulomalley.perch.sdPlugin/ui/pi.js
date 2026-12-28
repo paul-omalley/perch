@@ -45,14 +45,17 @@ function draw() {
     } else if (f.type === "devices") {
       input = document.createElement("select");
       const side = settings.mode === "input" ? "input" : "output";
-      const names = devices.filter((d) => d[side]).map((d) => d.name);
-      if (settings[f.key] && !names.includes(settings[f.key])) names.unshift(settings[f.key]);
-      for (const name of ["", ...names]) { const o = document.createElement("option"); o.value = name; o.textContent = name || "Choose a device"; input.appendChild(o); }
+      // Saved by id, so that two devices of one name can be told apart; the name is kept for when Perch is not there to say.
+      const list = devices.filter((d) => d[side]).map((d) => [d.uid, d.name]);
+      if (settings[f.key] && !list.some(([uid]) => uid === settings[f.key])) list.unshift([settings[f.key], settings.deviceName || settings[f.key]]);
+      for (const [value, text] of [["", "Choose a device"], ...list]) { const o = document.createElement("option"); o.value = value; o.textContent = text; input.appendChild(o); }
     } else if (f.type === "textarea") { input = document.createElement("textarea"); }
     else { input = document.createElement("input"); input.type = f.type; }
     if (f.placeholder) input.placeholder = f.placeholder;
     input.value = settings[f.key] !== undefined ? settings[f.key] : (f.type === "select" ? f.options[0][0] : "");
-    input.addEventListener("input", () => { settings[f.key] = f.type === "number" ? (input.value === "" ? "" : Number(input.value)) : input.value; if (f.key === "mode") draw(); else refresh(); save(); });
+    input.addEventListener("input", () => { settings[f.key] = f.type === "number" ? (input.value === "" ? "" : Number(input.value)) : input.value; if (f.type === "devices") settings.deviceName = input.value === "" ? "" : input.selectedOptions[0].textContent;
+      if (f.key === "mode") { delete settings.device; delete settings.deviceName; draw(); } else refresh();
+      save(); });
     row.appendChild(input);
     host.appendChild(row);
   }

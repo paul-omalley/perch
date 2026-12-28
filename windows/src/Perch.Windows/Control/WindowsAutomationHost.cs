@@ -196,7 +196,7 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             case "audio":
             {
                 var (ok, message, value, code) = PointerFeature.AudioCommand(verb, inv.String("device"), inv.String("scope"));
-                return ok ? AutomationResult.Done(message, value) : AutomationResult.Bad(message, code);
+                return ok ? AutomationResult.Done(message, value) : code == "internal" ? AutomationResult.Failed(message) : AutomationResult.Bad(message, code);
             }
             case "desk-kvm":
                 _ = Task.Run(() => ExecuteDeskKvmBackgroundAsync(inv));

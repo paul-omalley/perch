@@ -3256,7 +3256,7 @@ public enum CliTableData {
    }
   },
   "summary": "Mute a microphone or output",
-  "tier": "safe"
+  "tier": "guarded"
  },
  {
   "area": "core",
@@ -3393,7 +3393,7 @@ public enum CliTableData {
    {
     "description": "A device's name or id",
     "name": "device",
-    "required": false,
+    "required": true,
     "type": "string",
     "variadic": true
    }
@@ -3436,7 +3436,7 @@ public enum CliTableData {
    {
     "description": "A device's name or id",
     "name": "device",
-    "required": false,
+    "required": true,
     "type": "string",
     "variadic": true
    }

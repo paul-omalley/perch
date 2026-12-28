@@ -443,3 +443,11 @@ test("an audio button mutes, chooses a device and lights from the device list", 
   } finally { await mock.stop(); }
 });
 
+test("a device button lights only for the device a press would choose", () => {
+  const audio = [{ uid: "a", name: "USB Mic", input: true }, { uid: "b", name: "USB Mic Pro", input: true, defaultInput: true }];
+  const state = { features: {}, audio };
+  assert.equal(viewFor("audio", state, { mode: "input", device: "USB Mic" }).state, 0);
+  assert.equal(viewFor("audio", state, { mode: "input", device: "b", deviceName: "USB Mic Pro" }).state, 1);
+  assert.equal(viewFor("audio", state, { mode: "input", device: "b" }).title, "USB Mic Pro");
+});
+

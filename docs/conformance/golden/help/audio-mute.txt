@@ -5,6 +5,8 @@ Usage:
 
 Mutes the default microphone, or the device and scope given.
 
+[guarded]
+
 Arguments:
   <device>...  A device's name or id Optional.
 
