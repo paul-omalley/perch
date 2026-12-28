@@ -102,19 +102,18 @@ internal sealed class WindowsDdcMonitorBridge : IDdcMonitorBridge
         }
     }
 
-    public DeskKvmMonitorSnapshot? Read(string displayId)
+    public DdcCheck? Check(string displayId, byte vcpCode, int wantedPercent)
     {
         lock (gate)
         {
             Thread.Sleep(150);          // give the monitor time to apply what was just written
-            int? brightness = null, contrast = null;
-            var found = WithPhysicalMonitor(displayId, handle =>
+            DdcCheck? check = null;
+            WithPhysicalMonitor(displayId, handle =>
             {
-                if (GetVcpWithRetry(handle, DdcVcp.Brightness, out var b, out var bMax)) brightness = DdcInputs.ScaleRawToPercent((int)b, bMax > 0 ? (int)bMax : 100);
-                if (GetVcpWithRetry(handle, DdcVcp.Contrast, out var c, out var cMax)) contrast = DdcInputs.ScaleRawToPercent((int)c, cMax > 0 ? (int)cMax : 100);
+                if (GetVcpWithRetry(handle, vcpCode, out var raw, out var max)) check = DdcCheck.From(wantedPercent, (int)raw, (int)max);
                 return true;
             });
-            return found ? new DeskKvmMonitorSnapshot(displayId, "", false, true, brightness, contrast) : null;
+            return check;
         }
     }
 
@@ -128,6 +127,10 @@ internal sealed class WindowsDdcMonitorBridge : IDdcMonitorBridge
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] private struct SourceName { public InfoHeader Header; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Gdi; }
     [StructLayout(LayoutKind.Sequential)] private struct ColorInfo { public InfoHeader Header; public uint Value; public int Encoding; public uint BitsPerChannel; }
 
+    // Windows 11 24H2 on: says which mode is active, since "advanced colour" is also on for a wide-gamut screen that is not in HDR.
+    [StructLayout(LayoutKind.Sequential)] private struct ColorInfo2 { public InfoHeader Header; public uint Value; public int Encoding; public uint BitsPerChannel; public int ActiveMode; }
+
+    [DllImport("user32.dll", EntryPoint = "DisplayConfigGetDeviceInfo")] private static extern int GetColorInfo2(ref ColorInfo2 info);
     [DllImport("user32.dll")] private static extern int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);
     [DllImport("user32.dll")] private static extern int QueryDisplayConfig(uint flags, ref uint paths, [Out] PathInfo[] path, ref uint modes, [Out] ModeInfo[] mode, IntPtr topology);
     [DllImport("user32.dll", EntryPoint = "DisplayConfigGetDeviceInfo")] private static extern int GetSourceName(ref SourceName info);
@@ -146,8 +149,12 @@ internal sealed class WindowsDdcMonitorBridge : IDdcMonitorBridge
             for (var i = 0; i < pathCount; i++)
             {
                 var name = new SourceName { Header = new InfoHeader { Type = 1, Size = Marshal.SizeOf<SourceName>(), Adapter = paths[i].Source.Adapter, Id = paths[i].Source.Id }, Gdi = "" };
-                var color = new ColorInfo { Header = new InfoHeader { Type = 9, Size = Marshal.SizeOf<ColorInfo>(), Adapter = paths[i].Target.Adapter, Id = paths[i].Target.Id } };
-                if (GetSourceName(ref name) == 0 && GetColorInfo(ref color) == 0) result[name.Gdi] = (color.Value & 2) != 0;
+                if (GetSourceName(ref name) != 0) continue;
+                const int sdrWideGamutOrHdr = 15, advancedColor = 9, hdrMode = 2;
+                var newer = new ColorInfo2 { Header = new InfoHeader { Type = sdrWideGamutOrHdr, Size = Marshal.SizeOf<ColorInfo2>(), Adapter = paths[i].Target.Adapter, Id = paths[i].Target.Id } };
+                if (GetColorInfo2(ref newer) == 0) { result[name.Gdi] = newer.ActiveMode == hdrMode; continue; }
+                var color = new ColorInfo { Header = new InfoHeader { Type = advancedColor, Size = Marshal.SizeOf<ColorInfo>(), Adapter = paths[i].Target.Adapter, Id = paths[i].Target.Id } };
+                if (GetColorInfo(ref color) == 0) result[name.Gdi] = (color.Value & 2) != 0;
             }
         }
         catch (Exception e)

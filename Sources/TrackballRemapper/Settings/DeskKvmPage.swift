@@ -8,6 +8,7 @@ struct DeskKvmPage: View {
     @ObservedObject private var service = DeskKvmService.shared
 
     @State private var feedback: String?
+    @State private var settling: [String: Task<Void, Never>] = [:]
 
     private static let inputOptions: [(String, String)] = DdcInputs.all.map { ($0.id, $0.name) }
     private static let optionalInputOptions: [(String, String)] = [("", "Leave unchanged")] + DdcInputs.all.map { ($0.id, $0.name) }
@@ -26,6 +27,15 @@ struct DeskKvmPage: View {
         (2, "Channel 2"),
         (3, "Channel 3"),
     ]
+
+    /// A dragged slider reports every step, and a monitor is slow: write once, when it has rested.
+    private func settle(_ key: String, _ write: @escaping @MainActor () async -> Void) {
+        settling[key]?.cancel()
+        settling[key] = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            if !Task.isCancelled { await write() }
+        }
+    }
 
     var body: some View {
         let settings = store.config.deskKvm
@@ -60,7 +70,7 @@ struct DeskKvmPage: View {
                             value: Binding(
                                 get: { Double(mon.brightness ?? 50) },
                                 set: { v in
-                                    Task {
+                                    settle("brightness:" + mon.id) {
                                         let res = await service.setBrightness(Int(v.rounded()), display: mon.id)
                                         if case .failure(let e) = res { feedback = e.message }
                                     }
@@ -76,7 +86,7 @@ struct DeskKvmPage: View {
                             value: Binding(
                                 get: { Double(mon.contrast ?? 50) },
                                 set: { v in
-                                    Task {
+                                    settle("contrast:" + mon.id) {
                                         let res = await service.setContrast(Int(v.rounded()), display: mon.id)
                                         if case .failure(let e) = res { feedback = e.message }
                                     }

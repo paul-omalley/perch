@@ -109,6 +109,18 @@ internal sealed class DeskKvmPage : PresentingPageBase
         });
     }
 
+    private readonly Dictionary<string, System.Windows.Threading.DispatcherTimer> settling = new();
+
+    /// <summary>A dragged slider reports every step, and a monitor is slow: write once, when it has rested.</summary>
+    private void Settle(string key, Action write)
+    {
+        if (settling.Remove(key, out var earlier)) earlier.Stop();
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+        timer.Tick += (_, _) => { timer.Stop(); settling.Remove(key); write(); };
+        settling[key] = timer;
+        timer.Start();
+    }
+
     protected override IEnumerable<UIElement> Sections()
     {
         var service = Service;
@@ -144,11 +156,11 @@ internal sealed class DeskKvmPage : PresentingPageBase
                     _ => kind,
                 },
                 0, 100, mon.Brightness ?? 50,
-                v => { if (service != null) RunBackground(() => service.SetBrightnessAsync((int)Math.Round(v), id)); },
+                v => Settle("brightness:" + id, () => { if (service != null) RunBackground(() => service.SetBrightnessAsync((int)Math.Round(v), id)); }),
                 v => $"{(int)Math.Round(v)}%", step: 5, unit: "%"));
             monitorRows.Add(Ui.SliderRow($"{mon.Name}: contrast", null,
                 0, 100, mon.Contrast ?? 50,
-                v => { if (service != null) RunBackground(() => service.SetContrastAsync((int)Math.Round(v), id)); },
+                v => Settle("contrast:" + id, () => { if (service != null) RunBackground(() => service.SetContrastAsync((int)Math.Round(v), id)); }),
                 v => $"{(int)Math.Round(v)}%", step: 5, unit: "%"));
         }
 

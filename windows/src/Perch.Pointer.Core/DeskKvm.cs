@@ -583,14 +583,24 @@ public static class DeskKvmPlanner
     }
 }
 
+/// <summary>A value read back after a write. It is compared in the monitor's own steps, which can be coarser than a percent.</summary>
+public sealed record DdcCheck(bool Took, int Percent)
+{
+    public static DdcCheck From(int wantedPercent, int raw, int max)
+    {
+        var top = max > 0 ? max : 100;
+        return new(Math.Abs(raw - DdcInputs.ScalePercentToRaw(wantedPercent, top)) <= Math.Max(1, top / 50), DdcInputs.ScaleRawToPercent(raw, top));
+    }
+}
+
 public interface IDdcMonitorBridge
 {
     IReadOnlyList<DeskKvmMonitorSnapshot> ReadMonitors();
     bool SetBrightness(string displayId, int percent);
     bool SetContrast(string displayId, int percent);
     bool SetInput(string displayId, int inputCode);
-    /// <summary>What the monitor says its brightness and contrast are now, to check a write; null when the bridge cannot ask.</summary>
-    DeskKvmMonitorSnapshot? Read(string displayId) => null;
+    /// <summary>Whether the monitor now holds what was written, and what it holds; null when the bridge cannot ask.</summary>
+    DdcCheck? Check(string displayId, byte vcpCode, int wantedPercent) => null;
 }
 
 /// <summary>Executes Desk KVM monitor changes and presets (always DDC/CI first, opt-in Easy-Switch last).</summary>
@@ -620,8 +630,8 @@ public sealed class DeskKvmExecutor
         foreach (var target in targets.Where(t => t.DdcSupported))
         {
             if (!bridge.SetBrightness(target.Id, clamped)) continue;
-            var actual = bridge.Read(target.Id)?.Brightness;
-            if (Took(clamped, actual))
+            var check = bridge.Check(target.Id, DdcVcp.Brightness, clamped);
+            if (check is not { Took: false })
             {
                 applied++;
                 Replace(updated, target with { Brightness = clamped });
@@ -629,7 +639,7 @@ public sealed class DeskKvmExecutor
             else
             {
                 ignored.Add(target);
-                Replace(updated, target with { Brightness = actual });
+                Replace(updated, target with { Brightness = check.Percent });
             }
         }
         return Task.FromResult<(bool, string, IReadOnlyList<DeskKvmMonitorSnapshot>)>(
@@ -651,8 +661,8 @@ public sealed class DeskKvmExecutor
         foreach (var target in targets.Where(t => t.DdcSupported))
         {
             if (!bridge.SetContrast(target.Id, clamped)) continue;
-            var actual = bridge.Read(target.Id)?.Contrast;
-            if (Took(clamped, actual))
+            var check = bridge.Check(target.Id, DdcVcp.Contrast, clamped);
+            if (check is not { Took: false })
             {
                 applied++;
                 Replace(updated, target with { Contrast = clamped });
@@ -660,7 +670,7 @@ public sealed class DeskKvmExecutor
             else
             {
                 ignored.Add(target);
-                Replace(updated, target with { Contrast = actual });
+                Replace(updated, target with { Contrast = check.Percent });
             }
         }
         return Task.FromResult<(bool, string, IReadOnlyList<DeskKvmMonitorSnapshot>)>(
@@ -715,7 +725,7 @@ public sealed class DeskKvmExecutor
             switch (step.Kind)
             {
                 case DeskKvmStepKind.Brightness when step.DisplayId != null:
-                    if (bridge.SetBrightness(step.DisplayId, step.Value) && Took(step.Value, bridge.Read(step.DisplayId)?.Brightness))
+                    if (bridge.SetBrightness(step.DisplayId, step.Value) && bridge.Check(step.DisplayId, DdcVcp.Brightness, step.Value) is not { Took: false })
                     {
                         done++;
                         UpdateById(updated, step.DisplayId, m => m with { Brightness = step.Value });
@@ -727,7 +737,7 @@ public sealed class DeskKvmExecutor
                     }
                     break;
                 case DeskKvmStepKind.Contrast when step.DisplayId != null:
-                    if (bridge.SetContrast(step.DisplayId, step.Value) && Took(step.Value, bridge.Read(step.DisplayId)?.Contrast))
+                    if (bridge.SetContrast(step.DisplayId, step.Value) && bridge.Check(step.DisplayId, DdcVcp.Contrast, step.Value) is not { Took: false })
                     {
                         done++;
                         UpdateById(updated, step.DisplayId, m => m with { Contrast = step.Value });
@@ -768,9 +778,6 @@ public sealed class DeskKvmExecutor
             : $"Ran {preset.Name}";
         return (!anyFailed || done > 0, summary, updated);
     }
-
-    /// <summary>Whether a value read back is the one sent. A monitor can accept a write and ignore it (HDR mode usually locks brightness); no reading is taken as yes.</summary>
-    public static bool Took(int wanted, int? actual) => actual is not { } got || Math.Abs(got - wanted) <= 2;
 
     private static string Ignored(DeskKvmMonitorSnapshot monitor, string what) =>
         $"{monitor.Name} didn't take the {what} change{(monitor.Hdr == true ? " (HDR is on, which usually locks it)" : "")}.";

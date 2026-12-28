@@ -121,8 +121,8 @@ struct DeskKvmTests {
     }
 
     @Test func aWriteTheMonitorIgnoresIsNoticed() {
-        #expect(DeskKvmMonitorSnapshot.took(60, 60) && DeskKvmMonitorSnapshot.took(60, nil))
-        #expect(!DeskKvmMonitorSnapshot.took(60, 100))
+        #expect(DeskKvmMonitorSnapshot.took(wantedPercent: 35, raw: 4, max: 10))
+        #expect(!DeskKvmMonitorSnapshot.took(wantedPercent: 60, raw: 100, max: 100))
         let locked = DeskKvmMonitorSnapshot(id: "a", name: "OLED", isPrimary: true, ddcSupported: true, hdr: true)
         #expect(locked.ignoredMessage("brightness").contains("HDR is on"))
     }

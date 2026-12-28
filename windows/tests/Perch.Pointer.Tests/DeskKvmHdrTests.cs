@@ -12,7 +12,7 @@ public class DeskKvmHdrTests
         public bool SetBrightness(string displayId, int percent) => true;
         public bool SetContrast(string displayId, int percent) => true;
         public bool SetInput(string displayId, int inputCode) => true;
-        public DeskKvmMonitorSnapshot? Read(string displayId) => Monitor;
+        public DdcCheck? Check(string displayId, byte vcpCode, int wantedPercent) => DdcCheck.From(wantedPercent, 100, 100);
     }
 
     [Fact]
@@ -24,6 +24,14 @@ public class DeskKvmHdrTests
         Assert.Equal("OLED didn't take the brightness change (HDR is on, which usually locks it).", result.Message);
         Assert.Equal(100, result.Updated[0].Brightness);
     }
+
+    [Theory]
+    [InlineData(35, 4, 10, true)]       // a coarse monitor: 35% is step 4, which reads back as 40%
+    [InlineData(35, 10, 10, false)]
+    [InlineData(60, 61, 100, true)]
+    [InlineData(60, 100, 100, false)]
+    public void AValueIsComparedInTheMonitorsOwnSteps(int wanted, int raw, int max, bool took) =>
+        Assert.Equal(took, DdcCheck.From(wanted, raw, max).Took);
 
     [Fact]
     public void HdrIsPartOfTheMonitorsJson()

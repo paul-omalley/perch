@@ -254,8 +254,12 @@ public struct DeskKvmMonitorSnapshot: Codable, Equatable, Sendable, Identifiable
         self.hdr = hdr
     }
 
-    /// Whether a value read back is the one sent. A monitor can accept a write and ignore it (HDR mode usually locks brightness); no reading is taken as yes.
-    public static func took(_ wanted: Int, _ actual: Int?) -> Bool { actual.map { abs($0 - wanted) <= 2 } ?? true }
+    /// Whether a value read back is the one sent, compared in the monitor's own steps, which can be coarser than a percent.
+    /// A monitor can accept a write and ignore it (HDR mode usually locks brightness).
+    public static func took(wantedPercent: Int, raw: Int, max top: Int) -> Bool {
+        let range = top > 0 ? top : 100
+        return abs(raw - DdcInputs.scalePercentToRaw(wantedPercent, max: range)) <= Swift.max(1, range / 50)
+    }
 
     public func ignoredMessage(_ what: String) -> String {
         "\(name) didn't take the \(what) change\(hdr == true ? " (HDR is on, which usually locks it)" : "")."
