@@ -37,3 +37,11 @@ The Firmware page shows what's on the board. For STM32-based Keychron boards it 
 ## Key Tester and Typing Test
 
 Under **Mouse & keyboard**. The Key Tester shows what each key is sending and catches bounces. The Typing Test tracks speed and accuracy, with a mode that focuses on the keys you miss.
+
+*Screenshots are from the Windows app, with made-up devices. The Mac app is laid out much the same.*
+
+![The Mouse & keyboard group](../images/mouse-and-keyboard.png)
+
+![The Key Tester](../images/key-tester.png)
+
+![The Typing Test](../images/typing-test.png)

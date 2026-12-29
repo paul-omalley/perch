@@ -42,6 +42,12 @@ Perch lives in the menu bar (look for the bird). Click it for connected devices 
 
 Home groups things into Your devices, Mouse & keyboard, Presenting, Desktop & windows, Sound & displays, and Perch.
 
+*Screenshots are from the Windows app, with made-up devices. The Mac app is laid out much the same.*
+
+![Perch Home on Windows, with quick actions and the six groups](../images/home.png)
+
+![Your devices, showing a connected trackball](../images/your-devices.png)
+
 | Keys | What it does |
 |:--|:--|
 | Command-K | Search for any page, setting, command, or device |
@@ -50,6 +56,8 @@ Home groups things into Your devices, Mouse & keyboard, Presenting, Desktop & wi
 | Command-Option-1 to 6 (Ctrl+1 to 6 on Windows) | Jump to a group |
 
 **Settings** holds appearance (light, dark, colour, font), the menu bar icon, permissions, and **Open Perch at login**.
+
+![Perch Settings on Windows](../images/settings.png)
 
 ## A button isn't showing up?
 

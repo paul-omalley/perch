@@ -41,3 +41,5 @@ dotnet build src/Perch.Windows -c Release
 ## Third-party assets
 
 The repo includes ELECOM and Logitech artwork, ELECOM's catalogue, fonts, and keyboard sounds so a fresh clone builds the full app. They belong to their makers. Don't reuse them elsewhere.
+
+The pictures in the guides are made with `Perch.exe --screenshots <folder>` on Windows, with `PERCH_REGISTRY_DIR` set to an empty folder so none of your own setup is in them.

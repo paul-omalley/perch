@@ -16,6 +16,8 @@ perch doctor
 
 The [CLI guide](../cli.md) covers output, exit codes, and safety levels.
 
+![The Automation page on Windows](../images/automation.png)
+
 ## Links
 
 ```
