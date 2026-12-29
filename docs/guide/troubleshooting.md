@@ -6,6 +6,7 @@
 |:--|:--|
 | Buttons do nothing | Grant Accessibility and Input Monitoring, then quit and reopen Perch |
 | Magnifier or zoom is blank | Grant Screen Recording |
+| IST Pro buttons 6 to 8 do nothing on Windows | Store the three keys on the mouse ([how](mice.md#elecom-ist-pro-buttons-on-windows)) |
 | A button does two things | Quit ELECOM Mouse Assistant, Logi Options+, and G HUB |
 | Keyboard doesn't appear | Use a USB cable. On split boards, try the other half |
 | Karabiner-Elements has your keyboard | Quit Karabiner |

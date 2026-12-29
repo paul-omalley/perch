@@ -15,7 +15,7 @@ namespace Perch.Windows.Pages;
 
 /// <summary>
 /// The first-run window, the Mac's Welcome window for Windows: what Perch is, where it lives (the tray, which Windows often tucks into the hidden icons), start at
-/// login, and what ELECOM mice need (Mouse Assistant installed but not running). It has no permissions to ask for, which is most of the Mac one. It updates itself
+/// login, and what an ELECOM IST Pro needs (its keys set once in Mouse Assistant). It has no permissions to ask for, which is most of the Mac one. It updates itself
 /// as things change, can be opened again from Perch Settings, and "Start using Perch" opens Perch and remembers it has been seen. 540 by 640.
 /// </summary>
 internal sealed class WelcomeWindow : FluentWindow
@@ -100,13 +100,14 @@ internal sealed class WelcomeWindow : FluentWindow
         loginSwitch.Unchecked += (_, _) => SetLogin(false);
         cards.Children.Add(Card(SymbolRegular.Power24, "Open Perch at login", "So your buttons work as soon as you sit down. It opens quietly near the clock.", loginSwitch));
 
+        const string keys = "IST Pro buttons 6 to 8 need one-time setup. With the mouse on its USB cable, choose Hardware Mode in ELECOM Mouse Assistant and set them to numpad *, Pause and Scroll Lock.";
         var assistantBody = assistantInstalled
-            ? "Perch uses ELECOM's driver for the IST Pro and HUGE buttons, so keep Mouse Assistant installed, but do not run it at the same time. Perch never bundles it."
-            : "Only needed for an ELECOM mouse such as the IST Pro or HUGE: Perch talks to them through ELECOM's own driver, which comes with ELECOM Mouse Assistant. Install it, then restart Perch. Other mice do not need it.";
-        var assistant = Card(assistantInstalled ? SymbolRegular.CheckmarkCircle24 : SymbolRegular.Info24, assistantInstalled ? "ELECOM Mouse Assistant found" : "ELECOM mice need Mouse Assistant", assistantBody);
+            ? keys + " Then quit Mouse Assistant."
+            : keys + " Other mice do not need it.";
+        var assistant = Card(assistantInstalled ? SymbolRegular.CheckmarkCircle24 : SymbolRegular.Info24, assistantInstalled ? "ELECOM Mouse Assistant found" : "Setting up an IST Pro", assistantBody);
         cards.Children.Add(assistant);
         if (assistantRunning)
-            cards.Children.Add(Warning("ELECOM Mouse Assistant is running. Quit it so Perch can run your ELECOM mouse.", "Quit Mouse Assistant", MouseAssistantControl.Quit));
+            cards.Children.Add(Warning("ELECOM Mouse Assistant is running. Quit it once your mouse is set up, so it does not also act on the buttons.", "Quit Mouse Assistant", MouseAssistantControl.Quit));
         if (optionsPlus)
             cards.Children.Add(Warning("Logi Options+ is running. Quit it so Perch can run your Logitech devices.", null, null));
     }

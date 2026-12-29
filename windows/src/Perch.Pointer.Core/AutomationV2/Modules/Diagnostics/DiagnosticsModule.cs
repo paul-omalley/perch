@@ -137,7 +137,7 @@ public sealed class DiagnosticsModule : IAutomationModule
             });
             list.Add(f.MouseAssistantRunning switch
             {
-                true => DoctorCheck.Warn("win.mouseAssistant", "ELECOM Mouse Assistant", "The ELECOM Mouse Assistant is running. Perch needs its service for ELECOM route devices, but a running window can fight over the same buttons.", new DoctorRemediation("Quit the Mouse Assistant window (leave its service alone).")),
+                true => DoctorCheck.Warn("win.mouseAssistant", "ELECOM Mouse Assistant", "The ELECOM Mouse Assistant is running. It can act on the same buttons as Perch, and Perch will not change CPI stages while it runs.", new DoctorRemediation("Quit ELECOM Mouse Assistant.")),
                 false => DoctorCheck.Pass("win.mouseAssistant", "ELECOM Mouse Assistant", "The Mouse Assistant is not running."),
                 _ => DoctorCheck.Skip("win.mouseAssistant", "ELECOM Mouse Assistant", "Could not tell."),
             });
