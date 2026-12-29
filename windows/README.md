@@ -4,6 +4,10 @@ The Windows side of Perch: a tray app that remaps the ELECOM IST Pro's buttons (
 middle, side, wheel and tilt controls of any mouse, with per-app profiles. It reads and writes the same `config.json` as the
 Mac app.
 
+IST Pro buttons 6 to 8 are stored on the mouse itself (Mouse Assistant, Hardware Mode, over USB): button 6 = numpad `*`,
+button 7 = `Pause`, button 8 = `Scroll Lock`. Perch reads those keys and does not configure ELECOM's filter driver, which
+blue screened Windows (0x10D in `ElcMouFilter.sys`). Sections below that describe driving the filter are out of date.
+
 - `src/Perch.Core`: config model, binding resolution, action catalogue and Windows action plans, ELECOM driver byte layouts.
   Pure C#, tested on any OS.
 - `src/Perch.Keyboards.Core` and `src/Perch.Keyboards`: VIA and Vial keyboards (keys, settings, tap dance, combos, key overrides, matrix tester), the Key Tester and the Typing Test. A keyboard's whole state (keys, knobs, lighting, native actions) is in History, Backup and Sync, with waiting keyboards that are only applied when you press Apply; Vial macros are editable; each keyboard has a read-only Firmware page. See `docs/keyboards.md`, `docs/sync.md` and `../docs/vial.md`.
