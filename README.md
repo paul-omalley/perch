@@ -10,9 +10,7 @@ macOS 26 or later · Windows 10 (2004) or later
 
 </div>
 
-[![Watch Perch in two minutes](docs/video/perch.jpg)](docs/video/perch.mp4)
-
-<p align="center"><a href="docs/video/perch.mp4">▶ Watch Perch in two minutes</a></p>
+https://github.com/user-attachments/assets/25fe2283-ce67-40a4-a2ec-1530650adc98
 
 > [!IMPORTANT]
 > I built Perch for my own mice, keyboards, and remote presenting. You're welcome to look around, but it isn't really made for general use and plenty of it hasn't been tried on real hardware. [Here's what has](docs/guide/verification-status.md).
