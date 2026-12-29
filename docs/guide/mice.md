@@ -36,6 +36,19 @@ The **Devices** page shows battery level and, depending on the model, pointer re
 
 MX Master 4 over Bluetooth or USB-C hasn't been checked by hand. More in the [MX Master 4 guide](../mx-master-4.md).
 
+## ELECOM IST Pro buttons on Windows
+
+Perch on Windows doesn't use ELECOM's driver, because doing so could blue screen the PC. Buttons 6, 7, and 8 need a one-time setup instead:
+
+1. Connect the mouse with its USB cable.
+2. Open ELECOM Mouse Assistant and choose **Hardware Mode**.
+3. Set button 6 to numpad `*`, button 7 to `Pause`, and button 8 to `Scroll Lock`.
+4. Quit Mouse Assistant.
+
+The mouse keeps these keys, over the cable and the dongle. Perch treats them as buttons 6 to 8, so a bound one also fires if you type that key on a keyboard. Leave buttons 4 and 5 and the tilts at their defaults.
+
+Perch on Windows doesn't read the HUGE's extra buttons at the moment.
+
 ## ELECOM IST Pro resolution
 
 You can set its three CPI stages from Perch. Do it with the cable plugged in, as writes over the wireless dongle are unreliable.

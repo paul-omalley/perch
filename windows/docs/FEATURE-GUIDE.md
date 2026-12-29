@@ -11,7 +11,7 @@ src/Perch.Input           net8.0-windows   low-level hooks, raw input, SendInput
 src/Perch.<F>.Core        net8.0           PURE logic of feature F. No Windows calls. Tested on any machine.
 src/Perch.<F>             net8.0-windows   the feature: devices, services, WPF pages. References Core, Platform, <F>.Core.
 tests/Perch.<F>.Tests     net8.0           xunit tests of <F>.Core (and anything pure)
-src/Perch.Windows         the app: shell, tray, engine, ELECOM driver engine. Lists the features in Shell/FeatureHost.cs.
+src/Perch.Windows         the app: shell, tray, engine, ELECOM driver engine (not started since 2.37.1). Lists the features in Shell/FeatureHost.cs.
 ```
 
 Features: `Pointer`, `Logitech`, `Keyboards`, `Sync`, `Devices`. Each already has an empty skeleton in all three projects.

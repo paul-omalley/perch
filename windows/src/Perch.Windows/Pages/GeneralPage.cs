@@ -287,7 +287,7 @@ internal sealed class GeneralPage : PerchPage
             Ui.Row("Logs", Paths.LogFile, Ui.ButtonFor("Open folder", () => OpenFolder(Paths.LogDir), SymbolRegular.Folder24)),
         };
         var about = Ui.Text($"Perch for Windows {Diagnose.Version}", 14);
-        var note = Ui.Caption("The Windows side of Perch. It reads and writes the same config.json as the Mac app. ELECOM Mouse Assistant can stay installed (its drivers are used) but must not be running at the same time.");
+        var note = Ui.Caption("The Windows side of Perch. It reads and writes the same config.json as the Mac app. Quit ELECOM Mouse Assistant while Perch is running.");
         return Ui.ScrollPage(Ui.FormColumn, Ui.PageHeader("Perch Settings", "Settings for Perch itself."),
             Ui.Section("App", null, rows.ToArray()),
             TranslationSection(),

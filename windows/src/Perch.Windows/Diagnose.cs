@@ -158,8 +158,7 @@ internal static class Diagnose
                 var verdict = plan is UnavailablePlan u ? "NOT AVAILABLE: " + u.Reason : "ok";
                 L($"  {trigger,-14} {Perch.Core.Catalog.ActionCatalog.Title(binding.Action),-40} {verdict}");
             }
-            var bound = ElecomDriverConfig.BoundButtons(resolved, ActionPlanner.IsRunnable).ToList();
-            L("  buttons Perch will run from the ELECOM driver: " + (bound.Count > 0 ? string.Join(", ", bound.Select(n => "button " + (n + 1))) : "none"));
+            L("  buttons 6 to 8 arrive as keys stored on the mouse: numpad *, Pause, Scroll Lock (ELECOM's filter driver is not used)");
         }
         if (engine != null)
         {

@@ -16,7 +16,7 @@ What is in this build
               floating pill, opt-in Teleprompter sync, tray panel and Home quick actions, and CLI commands (perch talk-timer start|stop|pause|resume|toggle|adjust).
   Scenes: reversible bundles of presenting tools, audio devices and an optional workspace, with starter presets (Live Demo, Recording, Focus),
           opt-in app auto-triggers, tray panel and Home quick actions, and CLI commands (perch scene on/off/toggle). Exiting restores every setting changed.
-  Mice: ELECOM IST Pro with Mouse Assistant CLOSED (buttons 5 to 8, wheel, tilt), middle/Back/Forward/wheel/tilt of any mouse,
+  Mice: ELECOM IST Pro without ELECOM's driver (buttons 4 to 8, wheel, tilt; see Before you start), middle/Back/Forward/wheel/tilt of any mouse,
         per-mouse and per-app profiles, scroll mode, slow pointer, smooth scrolling, momentum inertia scrolling and cursor coast, wheel direction,
         Ball and Mouse gestures, the Actions Ring radial menu, the spotlight and magnifier effects, ELECOM CPI settings,
         Logitech MX Master 4 / MX Master 3S / Spotlight 2 / G PRO X2 Superstrike over HID++ (DPI, SmartShift, haptics, controls), other mice by name.
@@ -29,11 +29,12 @@ Everything reads and writes the same config.json as the Mac app.
 
 Before you start
 ----------------
-1. Keep ELECOM Mouse Assistant INSTALLED but NOT RUNNING and not starting with Windows
+1. Keep ELECOM Mouse Assistant NOT RUNNING and not starting with Windows
    (Task Manager > Startup apps > disable it, then Exit it from its tray icon).
 2. Quit Logitech Options+ and G HUB if they are running (Perch warns you about them on the Logitech pages).
-   IST Pro buttons 6 to 8: connect the mouse by USB cable, and in Mouse Assistant choose Hardware Mode, then set button 6 to
-   numpad *, button 7 to Pause and button 8 to Scroll Lock (Keyboard Input). Quit Mouse Assistant afterwards.
+   IST Pro buttons 6 to 8 need one-time setup: connect the mouse by USB cable, and in Mouse Assistant choose Hardware Mode,
+   then set button 6 to numpad *, button 7 to Pause and button 8 to Scroll Lock (Keyboard Input). Quit Mouse Assistant
+   afterwards. Leave buttons 4 and 5 and the tilts at their defaults.
 3. Install it (easiest): double-click  Perch-Windows-2.37.1-Setup.exe . It installs for your user only (no administrator needed), adds
    Start menu and desktop shortcuts, starts Perch, and can be removed later from Settings > Apps. Windows may say "Windows protected
    your PC" because the installer is not signed: click More info, then Run anyway.
@@ -65,10 +66,11 @@ The test steps for each part are in the  docs  folder: pointer.md, logitech.md, 
 
 If anything goes wrong
 ----------------------
-- Tray > Pause Perch (releases the mouse hooks, hands every Logitech control back, resets the ELECOM driver). Quit Perch does the same.
+- Tray > Pause Perch (releases the mouse hooks, hands every Logitech control back). Quit Perch does the same.
 - Left and right click are never touched.
 - A keyboard change that looks wrong: Keys page > Undo, or restore the backup Perch made before the first change.
-- "Perch - reset driver.cmd" puts the ELECOM driver back if a button seems dead. Unplugging and replugging the dongle also works.
+- "Perch - reset driver.cmd" clears an ELECOM filter that Perch 2.37.0 or older set up, if a button still seems dead.
+  Unplugging and replugging the dongle also works.
 - Logs: %APPDATA%\Perch\logs\perch.log  (tray > Open logs folder).
 
 Automation (Stream Deck, scripts, links)

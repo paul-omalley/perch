@@ -1,14 +1,25 @@
 # Perch for Windows
 
-The Windows side of Perch: a tray app that remaps the ELECOM IST Pro's buttons (with no Mouse Assistant running), and the
+The Windows side of Perch: a tray app that remaps the ELECOM IST Pro's buttons (without ELECOM's driver), and the
 middle, side, wheel and tilt controls of any mouse, with per-app profiles. It reads and writes the same `config.json` as the
 Mac app.
 
-IST Pro buttons 6 to 8 are stored on the mouse itself (Mouse Assistant, Hardware Mode, over USB): button 6 = numpad `*`,
-button 7 = `Pause`, button 8 = `Scroll Lock`. Perch reads those keys and does not configure ELECOM's filter driver, which
-blue screened Windows (0x10D in `ElcMouFilter.sys`). Sections below that describe driving the filter are out of date.
+## ELECOM mice
 
-- `src/Perch.Core`: config model, binding resolution, action catalogue and Windows action plans, ELECOM driver byte layouts.
+Perch does not configure ELECOM's filter driver. Doing so blue screened Windows (bug check `0x10D` in `ElcMouFilter.sys`)
+when the driver passed a button press to Perch, so since 2.37.1 the ELECOM engine is never started.
+
+- **IST Pro buttons 4 and 5, wheel and tilt** reach Perch like any mouse's, so leave them at their defaults on the mouse.
+- **IST Pro buttons 6 to 8** are keys stored on the mouse. Set them once: connect it by USB cable, open ELECOM Mouse
+  Assistant, choose **Hardware Mode**, and give button 6 numpad `*`, button 7 `Pause` and button 8 `Scroll Lock`. They then
+  work over the cable or the dongle. A bound one also acts as the button when the same key is typed on a keyboard.
+- **HUGE**: its extra buttons were only read through the driver, so Perch does not see them now.
+- **CPI stages** are still set from Perch, directly over HID. Quit Mouse Assistant first.
+
+The driver engine is still in the source, along with `Perch.exe --reset-driver` to clear a filter an older version set up.
+
+
+- `src/Perch.Core`: config model, binding resolution, action catalogue and Windows action plans, ELECOM driver byte layouts (unused at run time).
   Pure C#, tested on any OS.
 - `src/Perch.Keyboards.Core` and `src/Perch.Keyboards`: VIA and Vial keyboards (keys, settings, tap dance, combos, key overrides, matrix tester), the Key Tester and the Typing Test. A keyboard's whole state (keys, knobs, lighting, native actions) is in History, Backup and Sync, with waiting keyboards that are only applied when you press Apply; Vial macros are editable; each keyboard has a read-only Firmware page. See `docs/keyboards.md`, `docs/sync.md` and `../docs/vial.md`.
 - Always On Top (the real `SetWindowPos` topmost) and Workspaces (named sets of apps and window places, launched with one click) live in `src/Perch.Pointer.Core` and `src/Perch.Pointer`, share `global/windowTools` and `global/workspaces` with the Mac, and have a self check, `Perch.exe --window-tools-check <prefix>`. See `docs/window-tools.md`.
@@ -23,7 +34,7 @@ blue screened Windows (0x10D in `ElcMouFilter.sys`). Sections below that describ
 - **2.18.0 additions**: **Desk KVM Mode** (`../docs/desk-kvm.md`): external monitor brightness, contrast and input source over DDC/CI (`dxva2.dll`), opt-in Logitech Easy-Switch host switching (`0x1814` fn1, off by default and refuses unpaired slots), named desk presets (**Switch to Mac**, **Switch to PC**, **Bright Day**, **Evening**), Home tiles, tray panel subpage, search entries, `global/deskKvm` sync and CLI commands (`perch desk-kvm brightness|contrast|input|host|preset|read`).
 - Automation API v2 and the `perch` tool (`perch doctor`, `perch capabilities`, `perch events`, `perch job ...`, `--help` at every level, exit codes 0 to 13) are in `src/Perch.Pointer.Core/AutomationV2` (the server core: router, jobs, events, tiers; one module per area) and `src/Perch.Pointer.Core/Cli` (the table-driven tool); the Windows host is `src/Perch.Windows/Control/AutomationV2`. The contract is `docs/cli-api-v2.md`; the Windows notes, tiers and the real-PC checklist are in `docs/automation.md`. `tools/remote-test/api-v2-smoke.ps1` exercises it on a PC.
 - Command line: `docs/cli.md` at the repository root (`../docs/cli.md` from here) is the user guide for the `perch` tool on both platforms (commands, `--json`, exit codes, `perch doctor --check` and `--fix`, `perch log tail`, the new extras commands for Keep Awake schedules, backups, sync, history, health, Home, Mirror cameras and the break timer), and `../docs/cli-api-v2.md` is the contract it follows. Extras and diagnostics on this PC, the safety rules and their real-PC checklist are in `docs/automation.md`.
-- `src/Perch.Windows`: the tray app (WPF + WinForms tray icon): ELECOM engine, hooks, input injection, settings window.
+- `src/Perch.Windows`: the tray app (WPF + WinForms tray icon): hooks, input injection, settings window.
 - Every slider is also typeable: click the number beside it, type (units, `%`, thousands commas and a decimal comma are fine), Enter or clicking away applies it, Esc cancels, and a short orange note says if it was limited to the range or rounded to the step. One shared control (`Perch.Platform/Ui/TypableSlider.cs` on `EditableNumber`) and one pure rule set (`Perch.Core/Devices/NumberEntry.cs`, the same as the Mac's `NumberEntry`). See `docs/FEATURE-GUIDE.md`.
 - The tray icon has the Mac's picture choices (Bird, Bird on mouse, Colour bird, Bag, Colour bag, Mouse, Trackball, Keyboard) chosen in Perch Settings next to the Keep Awake style (amber cup, cup badge, solid, coffee beans, none). One-colour pictures turn white or near-black to suit the taskbar and are drawn at the current icon size. The drawing is pure code in `src/Perch.Core/Tray` (tested), the art is `src/Perch.Windows/Assets/TrayArt` (made by `tools/make-tray-art.py`). See `docs/tray-icon.md`.
 - The tray popup panel shows connected devices with battery, Mouse Assistant, New mouse found, Output/Input audio switching, Teleprompter controls, Stop all macros and break lengths (`docs/tray-icon.md`). A first run (no config yet) opens a **Welcome** window (where Perch lives near the clock, open at login, what an ELECOM mouse needs); Perch Settings can show it again, has **Open in editor**, and **Reset everything to defaults**, which asks first, saves a safety copy (`safety\config-before-reset-...json`), and offers Undo for ten seconds. Health fills its battery chart from Logitech readings and draws the key use heat map (`docs/sync.md`).
@@ -54,4 +65,4 @@ Build and test (any OS with the .NET 8 SDK):
     dotnet publish src/Perch.Windows -c Release -r win-x64 --self-contained -o publish/win-x64
 
 The Windows layer can only be run on Windows; see the README that ships in the zip for the staged bring-up.
-`ElecomAgentService.dll` is ELECOM's and is loaded from the installed Mouse Assistant folder. It is never bundled.
+`ElecomAgentService.dll` is ELECOM's. Perch never bundles it; `Perch.exe --diagnose` reports on the installed copy.

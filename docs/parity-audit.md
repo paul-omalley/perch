@@ -54,7 +54,7 @@ Method: Mac inventory from `README.md`, `docs/*.md`, `Sources/TrackballRemapper/
 | Shortcut recorded on the other platform | n/a | Mac key code and modifiers are not translated | small | `ActionPlanner.PlanShortcut`: "A macOS keyboard shortcut cannot be run on Windows". `MacKeyMap` already maps Mac codes for hot keys. The Mac ignores Windows `Target` shortcuts too. |
 | Action catalogue coverage | All | All but 8: App Expose, next/previous window, hide app, hide others, Dock, Look Up, screenshot timer | n/a | Correct and explained in `WindowsTable.cs`. OCR and colour picker rely on PowerToys shortcuts. |
 | App scope: add from running apps or disk, friendly name, "Remove profile" with undo | Yes | Typed process name in a combo, plus "Use the app in front". No remove | small | `ButtonsPage.cs` lines 53 to 76. |
-| ELECOM IST Pro buttons and three CPI stages | Direct HID | Through Mouse Assistant's `ElecomAgentService.dll` | n/a | Same outcome. Needs Mouse Assistant installed. See B. |
+| ELECOM IST Pro buttons and three CPI stages | Direct HID | Ordinary mouse input, plus keys stored on the mouse for buttons 6 to 8; CPI over HID | n/a | Mouse Assistant is needed once, to store the keys. See B. |
 | Other mice: detect, register, rename, hide or ignore, forget | Set-up card (Set Up, Ignore, Not Now) | Auto-listed, rename, Hide, Forget, ELECOM model picker | small | Different flow, same result. |
 | Other mice: online lookup, photo choose, cut-out, crop, arrange pins; ELECOM catalogue pictures and pins | Yes | None | medium | `devices.md` "Not done". Low value now. |
 | Mac device names and button names (`registry/*` sync items) applied | Yes | Carried through, never applied | small | `sync.md`: "carried through untouched, not applied". |
@@ -203,7 +203,7 @@ Effort words: small (under a day), medium (one to three days), large (four days 
 | Haptics | Force Touch taps | n/a | `HapticRules` is kept for a future use. |
 | Apple Shortcuts, App Intents, Siri phrases | Yes | n/a | Same protocol is reachable from Power Automate Desktop, `perch.exe`, links and the Stream Deck. |
 | Always On Top | Floating live copy (macOS cannot raise another app's window) | Real `SetWindowPos` topmost | Windows is the better result. Copy-only settings (hide copy, send clicks) have no Windows row, correctly. |
-| ELECOM IST Pro and HUGE | Direct HID reading and Mac-side resolution writes | Uses Mouse Assistant's `ElecomAgentService.dll`, never bundled | Windows blocks mouse HID. Needs Mouse Assistant installed, which the Home notice only partly says (item A10). |
+| ELECOM IST Pro and HUGE | Direct HID reading and Mac-side resolution writes | IST Pro: ordinary input plus keys stored on the mouse. HUGE: extra buttons not read | Windows blocks mouse HID, and configuring ELECOM's driver blue screened the PC (2.37.1). |
 | Trackpad / touchpad | MultitouchSupport, any pad | Raw Input, Precision Touchpads only | Platform limit. Pinch to zoom the lens has no Windows equivalent. |
 | Keep Awake | `caffeinate` | `SetThreadExecutionState` | Same modes. |
 | Window actions | Mac key shortcuts | Win keys and Perch helpers | Same ids. Eight Mac-only actions are marked unavailable with reasons, nine once the Actions Ring (`ring`) is in the Windows table (A19). |
