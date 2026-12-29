@@ -72,6 +72,11 @@ internal sealed class App : Application
         features = new FeatureHost(engine);
         StartShowSignalListener();
         features.Start();     // handlers and filters first, so no press can arrive before something is listening for it
+        if (ScreenshotFolder is { } folder)
+        {
+            _ = SaveScreenshotsAsync(folder);       // the engine stays unstarted: no input hooks, nothing remapped
+            return;
+        }
         engine.Start();
         if (Environment.GetCommandLineArgs().Contains("--selftest-ui"))
         {
@@ -83,6 +88,25 @@ internal sealed class App : Application
         }
         try { Perch.Windows.Startup.Repair(); } catch (Exception e) { Log.Warn("Could not check the start-at-login entry: " + e.Message); }
         StartNormally();
+    }
+
+    /// <summary>Set by <c>Program</c> for <c>--screenshots</c>.</summary>
+    public static string? ScreenshotFolder { get; set; }
+
+    private async Task SaveScreenshotsAsync(string folder)
+    {
+        try
+        {
+            await Task.Delay(4000);        // let the features list their (made-up) devices
+            var window = new MainWindow(engine!, features!);
+            await window.SaveScreenshotsAsync(folder);
+            var hello = new Pages.WelcomeWindow(() => { }) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -32000, Top = 0, ShowInTaskbar = false };
+            hello.Show();
+            await Task.Delay(1500);
+            if (hello.Content is FrameworkElement root) Shell.MainWindow.Save(root, Path.Combine(folder, "welcome.png"));
+        }
+        catch (Exception e) { Log.Error("Screenshots failed", e); }
+        finally { Quit(); }
     }
 
     private void RunSelfTest()

@@ -4,6 +4,10 @@
 
 Each tool has its own page under **Presenting**, and most can be switched from the menu bar, a button, or the [command line](automation.md). Features added after 2.15.0 aren't in a released Mac build.
 
+*Screenshots are from the Windows app, with made-up devices. The Mac app is laid out much the same.*
+
+![The Presenting group](../images/presenting.png)
+
 ## On screen
 
 | Tool | What it does |
@@ -18,11 +22,19 @@ Each tool has its own page under **Presenting**, and most can be switched from t
 
 Keystrokes shows nothing while a password field is active, and never stores what you type.
 
+![Spotlight, magnifier and cursor ring effects](../images/effects.png)
+
+![Zoom and Draw](../images/zoom-and-draw.png)
+
+![Keystrokes with a preview of the key caps](../images/keystrokes.png)
+
 ## Teleprompter
 
 A floating script reader that can scroll manually, at a set pace, or by following your voice (on your Mac). It imports text, Markdown, Word, PDF, PowerPoint notes, and HTML decks.
 
 It asks to be left out of screen shares, but that hasn't been checked against a real Zoom, Meet, or Teams call. Test yours before relying on it. See the [teleprompter guide](../teleprompter.md).
+
+![Teleprompter settings](../images/teleprompter.png)
 
 ## Keeping things calm
 
@@ -33,6 +45,12 @@ It asks to be left out of screen shares, but that hasn't been checked against a 
 | Hide Desktop | Covers your desktop icons |
 | Mirror | A small floating camera preview |
 
+![Keep Awake](../images/keep-awake.png)
+
+![Hide Desktop and Focus Dim](../images/hide-desktop-focus-dim.png)
+
+![Mirror, with a drawn preview](../images/mirror.png)
+
 ## Running a session
 
 - [Scenes](../scenes.md): one switch for your tools, audio devices, and mic mute
@@ -40,3 +58,7 @@ It asks to be left out of screen shares, but that hasn't been checked against a 
 - [Audio](../audio.md): switch devices, mute, and push-to-talk
 - [Desk KVM](../desk-kvm.md): change monitor brightness and input
 - [Cheat sheet](../cheat-sheet.md): hold to see what your buttons do
+
+![Scenes](../images/scenes.png)
+
+![Talk Timer](../images/talk-timer.png)

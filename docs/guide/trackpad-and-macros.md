@@ -29,6 +29,10 @@ A macro is a list of steps (keys, text, waits, clicks, scrolls, and Perch action
 
 A macro can run once, repeat while held, start and stop with each press, or repeat a set number of times. **Stop all macros** is on the Macros page and in the menu bar.
 
+*Screenshot from the Windows app.*
+
+![The Macros page](../images/macros.png)
+
 > [!WARNING]
 > Macro text is saved in plain text, including in backups. Don't put passwords in macros.
 

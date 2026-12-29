@@ -1,4 +1,5 @@
 using Perch.Platform;
+using Perch.Platform.Hid;
 using Perch.Windows.Control;
 using Perch.Windows.Elecom;
 
@@ -194,6 +195,26 @@ internal static class Program
         // A perch:// link (the protocol handler runs Perch.exe --link "perch://..."): hand it to the running Perch and leave without a window.
         var link = FindLink(args);
         if (link != null && AutomationService.TryForward(link)) return 0;
+
+        // Screenshots for the docs: a made-up data folder and mouse list, no input hooks, and it may run beside your own Perch.
+        var shots = Array.IndexOf(args, "--screenshots");
+        if (shots >= 0)
+        {
+            if (shots + 1 >= args.Length || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("PERCH_REGISTRY_DIR")))
+            {
+                Log.Warn("--screenshots needs an output folder and PERCH_REGISTRY_DIR pointing at a throwaway folder");
+                return 2;
+            }
+            configPath = Paths.ConfigFile;
+            App.ScreenshotFolder = Path.GetFullPath(args[shots + 1]);
+            HidWatcher.Demo = new[]
+            {
+                new HidInfo { Path = @"\\?\hid#demo_istpro", Vid = 0x056E, Pid = 0x01A9, UsagePage = 1, Usage = 2, Product = "ELECOM IST PRO" },
+            };
+            SeedConfigIfMissing(configPath);
+            new App(configPath).Run();
+            return 0;
+        }
 
         using var mutex = new Mutex(true, @"Local\Perch.Windows.SingleInstance", out var first);
         // A second launch asks the running Perch to open its window (the tray icon may be hidden in the overflow area).

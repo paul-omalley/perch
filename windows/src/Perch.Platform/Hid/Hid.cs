@@ -228,6 +228,9 @@ public sealed class HidWatcher : IDisposable
 {
     public static HidWatcher Instance { get; } = new();
 
+    /// <summary>A made-up device list used instead of the real one, only for documentation screenshots.</summary>
+    public static IReadOnlyList<HidInfo>? Demo { get; set; }
+
     private readonly object gate = new();
     private System.Threading.Timer? timer;
     private List<HidInfo> last = new();
@@ -249,7 +252,7 @@ public sealed class HidWatcher : IDisposable
     {
         try
         {
-            var now = HidEnumerator.List();
+            var now = Demo?.ToList() ?? HidEnumerator.List();
             bool changed;
             lock (gate)
             {

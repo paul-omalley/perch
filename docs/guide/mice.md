@@ -4,6 +4,8 @@
 
 Perch works with ELECOM HUGE and IST Pro, Logitech MX Master 4, MX Master 3S, Spotlight, and Spotlight 2, and most other mice. The HUGE hasn't been tried on real hardware yet.
 
+*Screenshots are from the Windows app, with made-up devices. The Mac app is laid out much the same.*
+
 ## Buttons and profiles
 
 On the **Buttons** page, pick the device, then pick **All Apps** or a specific app. An app profile only holds what's different, and everything else is inherited.
@@ -11,6 +13,10 @@ On the **Buttons** page, pick the device, then pick **All Apps** or a specific a
 A control can run a preset action, a keyboard shortcut, an app, file or web page, a shell command, typed text, or a [macro](trackpad-and-macros.md#macros). Any control can also have separate **short press** and **long press** actions. The wheel and tilt can be bound too.
 
 To put something back, choose **Use What It Inherits**.
+
+![The Buttons page for the IST Pro](../images/buttons-ist-pro.png)
+
+![The Buttons page for the MX Master 3S](../images/buttons-mx-master-3s.png)
 
 ## Gestures
 
@@ -29,6 +35,12 @@ Hold a button set to **effects**, then move the mouse or keep holding for half a
 - **Smooth scrolling:** turns wheel clicks into a glide. Set per mouse, off by default.
 - **Inertia:** keeps things gliding after a flick. Off by default and not yet tried on real hardware ([details](../momentum.md)).
 - **Scroll direction:** set per mouse, without changing your trackpad.
+
+![Wheel and scrolling settings](../images/wheel-and-scrolling.png)
+
+![Slow pointer speed](../images/pointer-speed.png)
+
+![Pointer tools: wrap, auto hide and Find my pointer](../images/pointer-tools.png)
 
 ## Logitech settings
 
@@ -52,6 +64,8 @@ Perch on Windows doesn't read the HUGE's extra buttons at the moment.
 ## ELECOM IST Pro resolution
 
 You can set its three CPI stages from Perch. Do it with the cable plugged in, as writes over the wireless dongle are unreliable.
+
+![The three CPI stages for the IST Pro](../images/ist-pro-settings.png)
 
 ## Other mice
 

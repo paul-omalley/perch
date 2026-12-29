@@ -4,6 +4,8 @@ The Windows side of Perch: a tray app that remaps the ELECOM IST Pro's buttons (
 middle, side, wheel and tilt controls of any mouse, with per-app profiles. It reads and writes the same `config.json` as the
 Mac app.
 
+![Perch Home on Windows](../docs/images/home.png)
+
 ## ELECOM mice
 
 Perch does not configure ELECOM's filter driver. Doing so blue screened Windows (bug check `0x10D` in `ElcMouFilter.sys`)
