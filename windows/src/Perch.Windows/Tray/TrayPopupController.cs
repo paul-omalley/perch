@@ -862,7 +862,6 @@ internal sealed class TrayPopupController : IDisposable
         };
         var actions = new List<TrayPanelRow>
         {
-            new() { Id = "adv.resetElecom", Title = "Reset ELECOM driver", Icon = SymbolRegular.ArrowReset24, Kind = TrayPanelRowKind.Action, OnActivate = engine.ResetElecom },
             new() { Id = "adv.openConfig", Title = "Open config file", Icon = SymbolRegular.DocumentText24, Kind = TrayPanelRowKind.Action, OnActivate = () => OpenFile(engine.ConfigPath) },
             new()
             {

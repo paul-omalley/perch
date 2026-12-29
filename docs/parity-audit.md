@@ -227,7 +227,7 @@ Kept short, nothing padded.
 * **Keep Awake "Let the PC sleep while the screen is locked" and "What it holds awake".** Windows-specific power semantics. The Mac could offer the lock-screen choice.
 * **Camera privacy row on Mirror** with a button to the Windows privacy page. The Mac has the equivalent in Permissions.
 * **Real always-on-top** with a thin border, see-through and click-through (see B).
-* **Tray "Reset ELECOM driver", `--reset-driver`, `--diagnose` report, `--desktop-check`.** Diagnostics suited to a driver-based device. The Mac has other checks (`--selftest`, `--hidpp-probe`), no one-file diagnose report.
+* **`--reset-driver`, `--diagnose` report, `--desktop-check`.** Diagnostics suited to a driver-based device. The Mac has other checks (`--selftest`, `--hidpp-probe`), no one-file diagnose report.
 * **`config.seed.json` first-run seeding** (an installer convenience).
 
 ---

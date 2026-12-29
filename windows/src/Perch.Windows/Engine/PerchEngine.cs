@@ -165,8 +165,6 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
 
     public void SetPaused(bool value) => IsPaused = value;
 
-    /// <summary>Reset the ELECOM driver and set it up again.</summary>
-    public void ResetElecom() => elecom.RequestReset();
 
     public void Start()
     {
