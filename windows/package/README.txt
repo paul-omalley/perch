@@ -1,4 +1,4 @@
-PERCH FOR WINDOWS 2.37.1  (IST Pro buttons 6 to 8 no longer use ELECOM's filter driver)
+PERCH FOR WINDOWS 2.37.2  (on-screen text matches how ELECOM mice now work)
 ============================================
 
 What it is
@@ -35,7 +35,7 @@ Before you start
    IST Pro buttons 6 to 8 need one-time setup: connect the mouse by USB cable, and in Mouse Assistant choose Hardware Mode,
    then set button 6 to numpad *, button 7 to Pause and button 8 to Scroll Lock (Keyboard Input). Quit Mouse Assistant
    afterwards. Leave buttons 4 and 5 and the tilts at their defaults.
-3. Install it (easiest): double-click  Perch-Windows-2.37.1-Setup.exe . It installs for your user only (no administrator needed), adds
+3. Install it (easiest): double-click  Perch-Windows-2.37.2-Setup.exe . It installs for your user only (no administrator needed), adds
    Start menu and desktop shortcuts, starts Perch, and can be removed later from Settings > Apps. Windows may say "Windows protected
    your PC" because the installer is not signed: click More info, then Run anyway.
    Or, without installing: copy the whole "Perch for Windows" folder from the zip to your PC, for example to  C:\Perch  .
