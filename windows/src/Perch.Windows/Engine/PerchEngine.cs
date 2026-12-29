@@ -146,7 +146,7 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
     public void RemovePointerFilter(IPointerFilter filter) => hooks.RemoveFilter(filter);
     public string? CurrentApp => foreground.Current;
     public bool HooksInstalled => hooks.Installed;
-    public string ElecomStatus => elecom.Status;
+    public string ElecomStatus => "ELECOM driver not used: IST Pro buttons 6 to 8 are keys stored on the mouse";
 
     public bool IsPaused
     {
@@ -172,7 +172,8 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
     {
         worker.Start();
         hooks.Start();
-        elecom.Start();
+        // The ELECOM engine is deliberately not started: configuring ELECOM's filter driver blue screened the PC.
+        // IST Pro buttons 6 to 8 arrive as keys stored on the mouse (IstProOnboardKeys).
         WatchConfig();
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         SystemEvents.SessionSwitch += OnSessionSwitch;

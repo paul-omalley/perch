@@ -1,5 +1,6 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using Perch.Core.Config;
+using Perch.Core.Elecom;
 using Perch.Core.Input;
 using Perch.Platform;
 using Perch.Platform.Features;
@@ -349,14 +350,14 @@ public sealed class HookEngine : IDisposable
         catch (Exception e) { HookLog.Error("Hook observer failed", e); }
     }
 
-    private IntPtr Button(Trigger trigger, bool down, string? device, int code, IntPtr w, IntPtr l)
+    private IntPtr Button(Trigger trigger, bool down, string? device, int code, IntPtr w, IntPtr l, bool mouse = true)
     {
         if (down)
         {
             if (!host.IsBound(device, trigger))
             {
                 HookLog.Note("unbound:" + trigger.Kind + trigger.Value + ":" + device, $"Hook: {trigger.Kind} {trigger.Value} pressed on {device ?? "an unidentified mouse"}; no binding applies to that mouse, so it passes through");
-                return Next(code, w, l, true);
+                return Next(code, w, l, mouse);
             }
             // A press for a button that is still marked down means its release was lost: send it before the new press.
             if (swallowedDown.Remove(trigger, out var staleDevice)) host.Fire(new TriggerEvent(staleDevice, trigger, false, false));
@@ -370,7 +371,7 @@ public sealed class HookEngine : IDisposable
             host.Fire(new TriggerEvent(pressDevice, trigger, false, false));
             return (IntPtr)1;
         }
-        return Next(code, w, l, true);
+        return Next(code, w, l, mouse);
     }
 
     private IntPtr Notch(ref int remainder, int delta, WheelDirection direction, string? device, int code, IntPtr w, IntPtr l)
@@ -395,6 +396,15 @@ public sealed class HookEngine : IDisposable
             var msgCode = wParam.ToInt32();
             var keyDown = msgCode is Win32.WM_KEYDOWN or Win32.WM_SYSKEYDOWN;
             if (!keyDown && s.ExtraInfo != Win32.PerchMagic && (s.Flags & (Win32.LLKHF_INJECTED | Win32.LLKHF_LOWER_IL_INJECTED)) == 0) InputSender.NotePhysicalKeyUp(vk);
+            // IST Pro buttons 6 to 8, sent as keys by the mouse itself. Handled before any observer, so they are never
+            // shown or rewritten as typing. An unbound one passes through like any other key.
+            if (IstProOnboardKeys.ButtonFor(vk) is { } button && s.ExtraInfo != Win32.PerchMagic
+                && (s.Flags & (Win32.LLKHF_INJECTED | Win32.LLKHF_LOWER_IL_INJECTED)) == 0)
+            {
+                var trigger = Trigger.Button(button);
+                if (keyDown && swallowedDown.ContainsKey(trigger)) return (IntPtr)1;   // the key repeating while held
+                return Button(trigger, keyDown, DeviceKinds.IstPro, code, wParam, lParam, mouse: false);
+            }
             var hh = hyperHook;
             if (hh != null && s.ExtraInfo != Win32.PerchMagic && (s.Flags & (Win32.LLKHF_INJECTED | Win32.LLKHF_LOWER_IL_INJECTED)) == 0)
             {

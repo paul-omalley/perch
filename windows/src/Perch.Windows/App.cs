@@ -17,9 +17,8 @@ internal sealed class App : Application
     private TrayIcon? tray;
     private MainWindow? main;
     private readonly string configPath;
-    private System.Windows.Threading.DispatcherTimer? handleWatchdog;
-    private uint highestHandleWarning;
-    private static readonly uint[] HandleWarningThresholds = { 500, 1000, 2500, 5000, 8000 };
+    private System.Threading.Timer? handleWatchdog;
+    private readonly Perch.Core.Diagnostics.HandleWatch handleWatch = new();
 
     /// <summary>Set by a second launch; the first instance opens its window when it fires.</summary>
     public static EventWaitHandle? ShowSignal { get; set; }
@@ -114,24 +113,17 @@ internal sealed class App : Application
         if (Environment.GetCommandLineArgs().Contains("--show")) ShowMain();
         else if (FirstRun && !AppearanceSettings.WelcomeShown && link == null)
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(ShowWelcome));
-        handleWatchdog = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
-        handleWatchdog.Tick += (_, _) => CheckHandleCount();
-        handleWatchdog.Start();
+        // Not a DispatcherTimer: that needs a window timer, which is one of the things that fails when the handles run out.
+        handleWatchdog = new System.Threading.Timer(_ => CheckHandleCount(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
         Log.Info("Perch is running");
     }
 
     private void CheckHandleCount()
     {
         var (user, gdi, os) = HandleStats.Read();
-        var max = Math.Max(user, gdi);
-        uint crossed = 0;
-        foreach (var t in HandleWarningThresholds)
-            if (max >= t) crossed = t;
-        if (crossed > highestHandleWarning)
-        {
-            highestHandleWarning = crossed;
-            Log.Warn($"High process handle count (handles: USER={user}, GDI={gdi}, OS={os})");
-        }
+        var (userPeak, gdiPeak) = HandleStats.ReadPeaks();
+        if (handleWatch.Note(user, gdi, userPeak, gdiPeak))
+            Log.Warn($"High process handle count (handles: USER={user}, GDI={gdi}, OS={os}; peak USER={userPeak}, GDI={gdiPeak}; windows: {HandleStats.Windows()})");
     }
 
     private Pages.WelcomeWindow? welcome;
@@ -202,7 +194,7 @@ internal sealed class App : Application
     {
         if (shutDown) return;
         shutDown = true;
-        handleWatchdog?.Stop();
+        handleWatchdog?.Dispose();
         handleWatchdog = null;
         try { Automation?.Dispose(); } catch (Exception e) { Log.Error("Automation did not stop cleanly", e); }
         try { features?.Stop(); } catch (Exception e) { Log.Error("Features did not stop cleanly", e); }
