@@ -44,6 +44,48 @@ internal static class HandleStats
         return (user, gdi, os);
     }
 
+    /// <summary>The most USER and GDI objects this process has held at once, so a burst that has already been released still shows.</summary>
+    public static (uint User, uint Gdi) ReadPeaks()
+    {
+        const uint GR_GDIOBJECTS_PEAK = 2, GR_USEROBJECTS_PEAK = 4;
+        try
+        {
+            var proc = GetCurrentProcess();
+            return (GetGuiResources(proc, GR_USEROBJECTS_PEAK), GetGuiResources(proc, GR_GDIOBJECTS_PEAK));
+        }
+        catch { return (0, 0); }
+    }
+
+    private delegate bool EnumProc(IntPtr hwnd, IntPtr state);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc proc, IntPtr state);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string? className, string? title);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassNameW(IntPtr hwnd, StringBuilder name, int max);
+
+    /// <summary>This process's top-level and message-only windows counted by class, the commonest first. Tells a window leak from a leak of hooks, cursors or menus.</summary>
+    public static string Windows()
+    {
+        var counts = new Dictionary<string, int>();
+        void Count(IntPtr hwnd)
+        {
+            GetWindowThreadProcessId(hwnd, out var pid);
+            if (pid != (uint)Environment.ProcessId) return;
+            var name = new StringBuilder(256);
+            GetClassNameW(hwnd, name, name.Capacity);
+            var key = name.ToString().Split(';', '.').FirstOrDefault(part => part.Length > 0) ?? "?";
+            counts[key] = counts.GetValueOrDefault(key) + 1;
+        }
+        try
+        {
+            EnumWindows((hwnd, _) => { Count(hwnd); return true; }, IntPtr.Zero);
+            var messageOnly = new IntPtr(-3);
+            var next = IntPtr.Zero;
+            for (var i = 0; i < 20000 && (next = FindWindowExW(messageOnly, next, null, null)) != IntPtr.Zero; i++) Count(next);
+        }
+        catch { return "unknown"; }
+        return string.Join(", ", counts.OrderByDescending(c => c.Value).Take(5).Select(c => $"{c.Key}={c.Value}"));
+    }
+
     public static string Summary()
     {
         var (u, g, os) = Read();
