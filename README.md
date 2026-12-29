@@ -29,7 +29,7 @@ It replaces most of what I used ELECOM Mouse Assistant, Logi Options+, and Scrol
 
 ## Install
 
-Download it from [Releases](https://github.com/paul-omalley/perch/releases). The latest Windows build is **2.37.0** and the latest Mac build is **2.15.0**, so newer features are only in the source on the Mac side.
+Download it from [Releases](https://github.com/paul-omalley/perch/releases). The latest Windows build is **2.37.1** and the latest Mac build is **2.15.0**, so newer features are only in the source on the Mac side.
 
 To build the Mac app yourself:
 

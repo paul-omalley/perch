@@ -2,10 +2,11 @@
 
 [All docs](../README.md) · [Home](../../README.md)
 
-Latest first. Windows downloads go up to 2.37.0 and Mac downloads to 2.15.0.
+Latest first. Windows downloads go up to 2.37.1 and Mac downloads to 2.15.0.
 
 | Version | What changed |
 |:--|:--|
+| 2.37.1 | Windows: IST Pro buttons 6 to 8 are read from keys stored on the mouse, fixing blue screens from ELECOM's driver |
 | 2.37 | Home reorganised into six groups, with wider pages |
 | 2.36 | Desk KVM shows HDR mode and ignored changes |
 | 2.35 | `perch mcp` server for AI assistants |

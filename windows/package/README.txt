@@ -1,4 +1,4 @@
-PERCH FOR WINDOWS 2.37.0  (new Home groups, pages widen with the window)
+PERCH FOR WINDOWS 2.37.1  (IST Pro buttons 6 to 8 no longer use ELECOM's filter driver)
 ============================================
 
 What it is
@@ -32,7 +32,9 @@ Before you start
 1. Keep ELECOM Mouse Assistant INSTALLED but NOT RUNNING and not starting with Windows
    (Task Manager > Startup apps > disable it, then Exit it from its tray icon).
 2. Quit Logitech Options+ and G HUB if they are running (Perch warns you about them on the Logitech pages).
-3. Install it (easiest): double-click  Perch-Windows-2.37.0-Setup.exe . It installs for your user only (no administrator needed), adds
+   IST Pro buttons 6 to 8: connect the mouse by USB cable, and in Mouse Assistant choose Hardware Mode, then set button 6 to
+   numpad *, button 7 to Pause and button 8 to Scroll Lock (Keyboard Input). Quit Mouse Assistant afterwards.
+3. Install it (easiest): double-click  Perch-Windows-2.37.1-Setup.exe . It installs for your user only (no administrator needed), adds
    Start menu and desktop shortcuts, starts Perch, and can be removed later from Settings > Apps. Windows may say "Windows protected
    your PC" because the installer is not signed: click More info, then Run anyway.
    Or, without installing: copy the whole "Perch for Windows" folder from the zip to your PC, for example to  C:\Perch  .

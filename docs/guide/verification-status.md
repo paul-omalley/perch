@@ -7,7 +7,7 @@ Perch is a personal tool, and a lot of it hasn't been tried on real hardware. If
 | Platform | Latest download | Worth knowing |
 |:--|:--|:--|
 | macOS | 2.15.0 | Newer features are in the source, not in a release, and many weren't compiled for the Mac when written |
-| Windows | 2.37.0 | Several features haven't been run on a real PC |
+| Windows | 2.37.1 | Several features haven't been run on a real PC |
 
 ## Checked
 
